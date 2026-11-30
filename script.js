@@ -413,6 +413,7 @@ function openModal(html) {
 }
 
 function closeModal() {
+  if (qrScanner) { qrScanner.clear().catch(() => {}); qrScanner = null; }
   stopScanner();
   $('#modal-root').innerHTML = '';
 }
@@ -1193,96 +1194,46 @@ const setScanMessage = (text) => {
   if (element) element.textContent = text;
 };
 
+let qrScanner = null;
+ 
 function openScanner() {
   openModal(`
     <h2>Scan ticket QR</h2>
-    <video id="scanner-video" class="scanner-video" autoplay muted playsinline></video>
-    <p id="scan-message">Starting camera…</p>
-    <label for="scan-photo">Or scan a QR code from a photo</label>
-    <input id="scan-photo" type="file" accept="image/*" capture="environment" onchange="scanPhoto(this)">
+    <div id="my-qr-reader"></div>
+    <p id="scan-message">Point the camera at the students QR code.</p>
     <label for="ticket-code">Or type the ticket code</label>
     <div class="row nowrap">
       <input id="ticket-code" placeholder="CEC-2611-0001">
       <button class="btn no-wrap-btn" onclick="checkInByTicket($('#ticket-code').value)">Check in</button>
     </div>
     <div class="mt-sm"><button class="btn secondary" onclick="closeModal()">Close</button></div>`);
-
-  startCameraScan();
+ 
+  qrScanner = new Html5QrcodeScanner('my-qr-reader', { fps: 10, qrbox: 250 });
+  qrScanner.render((decodedText) => checkInByTicket(decodedText));
 }
+ 
 
-async function startCameraScan() {
+function startScanning(stream) {
+  cameraStream = stream;
   const video = $('#scanner-video');
-  if (!video) return;
-  if (!navigator.mediaDevices?.getUserMedia) {
-    setScanMessage('Camera access requires a secure page (HTTPS or localhost). Use a photo or enter the ticket code instead.');
-    return;
-  }
-  if (!('BarcodeDetector' in window) && typeof jsQR === 'undefined') {
-    setScanMessage('QR decoding is unavailable. Use a photo or enter the ticket code instead.');
-    return;
-  }
+  video.srcObject = stream;
+  video.play();
 
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
-      audio: false
-    });
-    if (!$('#scanner-video')) {
-      stream.getTracks().forEach((track) => track.stop());
-      return;
-    }
-    cameraStream = stream;
-    video.srcObject = stream;
-    await video.play();
-    setScanMessage('Point the camera at the ticket QR code.');
-    startScanning(video, stream);
-  } catch (error) {
-    const message = error.name === 'NotAllowedError'
-      ? 'Camera permission was denied. Allow camera access in your browser settings, then try again.'
-      : error.name === 'NotFoundError'
-        ? 'No camera was found on this device.'
-        : 'Could not start the camera. Check browser permissions and try again.';
-    setScanMessage(`${message} You can also scan a photo or enter the ticket code.`);
-  }
-}
-
-function startScanning(video, stream) {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  let detector = null;
-  if ('BarcodeDetector' in window) {
-    try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (error) {}
-  }
 
-  const scanFrame = async () => {
-    if (cameraStream !== stream) return;
-    if (video.readyState >= 2 && video.videoWidth && context) {
+  (function scanFrame() {
+    if (!cameraStream) return;
+    if (video.readyState === 4) {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      let text = '';
-      if (detector) {
-        try {
-          const codes = await detector.detect(video);
-          if (codes.length) text = codes[0].rawValue;
-        } catch (error) {
-          detector = null;
-        }
-      }
-      if (!text && typeof jsQR !== 'undefined') {
-        try {
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-          const code = jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' });
-          if (code) text = code.data;
-        } catch (error) {
-          setScanMessage('Unable to read the camera image. Try a photo or enter the ticket code.');
-        }
-      }
-      if (text && checkInByTicket(text)) return;
+      context.drawImage(video, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(pixels.data, pixels.width, pixels.height);
+      if (code && checkInByTicket(code.data)) return;
     }
-    if (cameraStream === stream) setTimeout(() => requestAnimationFrame(scanFrame), 100);
-  };
-  requestAnimationFrame(scanFrame);
+    requestAnimationFrame(scanFrame);
+  })();
 }
 
 function stopScanner() {
@@ -1298,33 +1249,18 @@ function scanPhoto(input) {
   const reader = new FileReader();
   reader.onload = () => {
     const image = new Image();
-    image.onload = async () => {
+    image.onload = () => {
       const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-      const context = canvas.getContext('2d', { willReadFrequently: true });
+      canvas.width = image.width * scale;
+      canvas.height = image.height * scale;
+      const context = canvas.getContext('2d');
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-      try {
-        let text = '';
-        if ('BarcodeDetector' in window) {
-          try {
-            const detector = new BarcodeDetector({ formats: ['qr_code'] });
-            const codes = await detector.detect(canvas);
-            if (codes.length) text = codes[0].rawValue;
-          } catch (error) {}
-        }
-        if (!text && typeof jsQR !== 'undefined') {
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-          const code = jsQR(pixels.data, pixels.width, pixels.height);
-          if (code) text = code.data;
-        }
-        if (!text) return setScanMessage('No QR code found in that photo. Try another image or enter the ticket code.');
-        checkInByTicket(text);
-      } catch (error) {
-        setScanMessage('Could not read that photo. Try another image or enter the ticket code.');
-      }
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      const code = typeof jsQR !== 'undefined' && jsQR(pixels.data, pixels.width, pixels.height);
+      if (!code) return setScanMessage('No QR code found in that photo. Try again, closer and steady.');
+      checkInByTicket(code.data);
     };
     image.src = reader.result;
   };
