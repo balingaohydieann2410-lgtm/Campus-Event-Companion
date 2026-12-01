@@ -630,3 +630,30 @@ th { font-weight: 600; color: var(--muted); }
   0%, 60% { box-shadow: 0 0 0 3px var(--accent), 0 0 24px rgba(0, 120, 255, 0.35); }
   100% { box-shadow: none; }
 }
+
+
+.sidebar-logout { margin-top: auto; }
+.user-menu { position: relative; }
+.user-chip { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 4px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; }
+.user-chip:hover, .user-menu.open .user-chip { background: rgba(127, 127, 127, 0.16); }
+.user-chip:focus-visible { outline: 2px solid var(--accent); }
+.chev-s { font-style: normal; font-size: 12px; opacity: 0.7; transition: transform 0.2s; }
+.user-menu.open .chev-s { transform: rotate(180deg); }
+.user-dropdown {
+  display: none; position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; z-index: 60;
+  background: var(--card, #fff); color: var(--text, inherit); border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); padding: 6px;
+}
+.user-menu.open .user-dropdown { display: block; }
+.user-dropdown-head { display: flex; flex-direction: column; padding: 10px 12px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.user-dropdown button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
+.user-dropdown button:hover { background: rgba(127, 127, 127, 0.16); }
+.user-dropdown .danger-text { color: var(--bad, #c0392b); font-weight: 600; }
+.event-cover.full { max-height: none; height: auto; border-radius: 12px; margin: 0 0 14px; object-fit: contain; }
+.event-cover.preview { max-height: 480px; height: auto; object-fit: contain; background: rgba(127, 127, 127, 0.12); }
+.event-approval .row { align-items: center; }
+@media (max-width: 760px) { .user-chip span { display: none; } }
+.user-menu { margin-left: auto; }
+.user-chip { margin-left: 0; color: var(--muted); }
+.user-dropdown { color: var(--text); }
+.decision { margin: 8px 0 0; }
