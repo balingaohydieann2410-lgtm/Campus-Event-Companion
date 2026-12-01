@@ -350,7 +350,7 @@ function openNotification(id) {
   const { page, ref, patch } = item.link;
   if (patch) Object.assign(state, patch);
   if (page === 'attendees') state.tabs.attendees = 'active';
-  if (ref && ref.startsWith('org-')) state.open[ref] = true;
+  if (ref && (ref.startsWith('org-') || (ref.startsWith('event-') && state.user.role === 'admin'))) state.open[ref] = true;
   navigate(state.user.role, page);
   setTimeout(() => focusRef(ref), 60);
 }
@@ -821,12 +821,32 @@ function navigate(role, page) {
   scrollTo(0, 0);
 }
 
+function toggleUserMenu(event) {
+  event.stopPropagation();
+  const menu = $('#user-menu');
+  if (!menu) return;
+  const open = menu.classList.toggle('open');
+  menu.querySelector('.user-chip').setAttribute('aria-expanded', String(open));
+}
+
+function closeUserMenu() {
+  const menu = $('#user-menu');
+  if (menu) {
+    menu.classList.remove('open');
+    menu.querySelector('.user-chip').setAttribute('aria-expanded', 'false');
+  }
+}
+
+document.addEventListener('click', (event) => {
+  if (!event.target.closest || !event.target.closest('#user-menu')) closeUserMenu();
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeUserMenu(); });
+
 function render() {
   archivePastEvents();
 
   const user = state.user;
   const role = user.role;
-  const otherRoles = ['student', 'org', 'admin'].filter((item) => item !== role);
   const pageTitle = NAV[role].find(([key]) => key === state.page)[1];
   document.body.dataset.role = role;
 
@@ -838,24 +858,29 @@ function render() {
     const bubble = key === 'notifications' && unread ? `<span class="count">${unread}</span>` : '';
     return `<a class="${key === state.page ? 'active' : ''}" onclick="navigate('${role}','${key}')">${label}${bubble}</a>`;
   }).join('');
-  const testLinks = otherRoles.map((other) =>
-    `<a onclick="navigate('${other}','home')">Open ${other} panel</a>`
-  ).join('');
 
   $('#app').innerHTML = `
     <div class="app">
       <aside class="sidebar" id="sidebar">
         <div class="brand">Campus Event Companion<small>${PANEL_LABEL[role]}</small></div>
         ${links}
-        <div class="test-access"><span>Test access</span>${testLinks}</div>
-        <a onclick="logout()">Log out</a>
+        <a class="sidebar-logout" onclick="logout()">Log out</a>
       </aside>
 
       <div class="main">
         <header class="topbar">
           <button class="menu-btn" aria-label="Menu" onclick="$('#sidebar').classList.toggle('open')">&#9776;</button>
           <b>${pageTitle}</b>
-          <span class="user-chip">${avatar(user, 30)}${user.name}</span>
+          <div class="user-menu" id="user-menu">
+            <button type="button" class="user-chip" aria-haspopup="true" aria-expanded="false" onclick="toggleUserMenu(event)">
+              ${avatar(user, 30)}<span>${user.name}</span><i class="chev-s" aria-hidden="true">&#9662;</i>
+            </button>
+            <div class="user-dropdown" role="menu">
+              <div class="user-dropdown-head"><b>${user.name}</b><span class="text-small">${PANEL_LABEL[role]}</span></div>
+              <button type="button" role="menuitem" onclick="closeUserMenu(); navigate('${role}', 'profile')">Profile</button>
+              <button type="button" role="menuitem" class="danger-text" onclick="closeUserMenu(); logout()">Sign out</button>
+            </div>
+          </div>
         </header>
         <main class="page ${isWidePage ? 'wide' : ''}">${content}</main>
       </div>
@@ -1538,9 +1563,9 @@ function reviewActions(event) {
   }
   if (event.status !== 'Pending review') return '';
   return `<div class="row">
-        <button class="btn success" onclick="setEventStatus(${event.id}, 'Live')">Approve</button>
-        <button class="btn secondary" onclick="setEventStatus(${event.id}, 'Pending review')">Hold</button>
-        <button class="btn danger" onclick="setEventStatus(${event.id}, 'Rejected')">Reject</button>
+        <button class="btn success" onclick="event.stopPropagation(); setEventStatus(${event.id}, 'Live')">Approve</button>
+        <button class="btn secondary" onclick="event.stopPropagation(); setEventStatus(${event.id}, 'Pending review')">Hold</button>
+        <button class="btn danger" onclick="event.stopPropagation(); setEventStatus(${event.id}, 'Rejected')">Reject</button>
       </div>`;
 }
 
@@ -1551,22 +1576,24 @@ function eventDetailCard(event) {
     ['Organization', org.name], ['Course', org.course], ['Category', event.category],
     ['Date', event.date], ['Time', event.time], ['Venue', venue],
     ['Room', roomParts.join(', ') || 'None'], ['Capacity', event.capacity],
-  ].map(([label, value]) => `<div><p class="text-small">${label}</p><b>${value}</b></div>`).join('');
+  ].map(([label, value]) => `<div class="detail"><p class="text-small">${label}</p><b>${value}</b></div>`).join('');
 
   const review = reviewLabel(event);
-  return `
-    <div class="card mt-sm" data-ref="event-${event.id}">
-      ${event.image ? `<img class="event-cover" alt="" src="${event.image}">` : ''}
-      <div class="row spread">
-        <h3>${event.title}</h3>
-        <div class="row">
-          ${badge(review, statusTone(review))}${event.cancelled ? badge('Cancelled', 'bad') : ''}
-        </div>
+  const head = `
+    <div class="row spread">
+      <h3>${event.title}</h3>
+      <div class="row">
+        ${badge(review, statusTone(review))}${event.cancelled ? badge('Cancelled', 'bad') : ''}
       </div>
-      <p>${event.description || 'No description.'}</p>
-      <div class="grid details-grid">${details}</div>
-      ${reviewActions(event)}
-    </div>`;
+    </div>
+    <p class="text-small">${org.name} · ${event.date} · ${event.time} · ${event.venue}</p>
+    ${reviewActions(event)}`;
+  const body = `
+    ${event.image ? `<img class="event-cover full" alt="Event cover" src="${event.image}">` : ''}
+    <h3>About</h3>
+    <p>${event.description || 'No description.'}</p>
+    <div class="grid details-grid">${details}</div>`;
+  return collapsible('event-' + event.id, head, body, 'card mt-sm org-card event-approval');
 }
 
 function adminEventApprovals() {
@@ -2312,167 +2339,4 @@ function initCampusMap() {
   for (let i = 0; i < 70; i++) {
     const x = random() * 24 - 12;
     const z = random() * 25 - 12;
-    const blocked = footprints.some(([bx, bz, w, d]) => Math.abs(bx - x) < w / 2 + 0.8 && Math.abs(bz - z) < d / 2 + 0.8);
-    if (blocked) continue;
-    part(null, new THREE.CylinderGeometry(0.08, 0.1, 0.5), 0x6b4a2b, x, 0.25, z);
-    part(null, new THREE.SphereGeometry(0.5, 12, 10), 0x2e7d32, x, 0.85, z);
-  }
-
-  const floorMarker = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshLambertMaterial({ color: 0xffb020, transparent: true, opacity: 0.85 })
-  );
-  floorMarker.visible = false;
-  scene.add(floorMarker);
-
-  const red = new THREE.MeshLambertMaterial({ color: 0xe53935 });
-  const pinHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), red);
-  pinHead.position.y = 0.5;
-  const pin = new THREE.Group();
-  pin.add(new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 16).rotateX(Math.PI), red), pinHead);
-  pin.visible = false;
-  scene.add(pin);
-
-  const view = { theta: 0.8, phi: 1.2, radius: 44, tx: 0, tz: 0 };
-  const goal = { theta: 0.8, phi: 1, radius: 34, tx: 0, tz: 0 };
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  let autoRotate = false;
-
-  const pointers = new Map();
-  let dragDistance = 0;
-  let lastPinchGap = 0;
-
-  canvas.onpointerdown = (e) => {
-    canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, [e.clientX, e.clientY]);
-    dragDistance = 0;
-    lastPinchGap = 0;
-  };
-
-  canvas.onpointermove = (e) => {
-    const previous = pointers.get(e.pointerId);
-    if (!previous) return;
-    const current = [e.clientX, e.clientY];
-
-    if (pointers.size === 1) {
-      goal.theta -= (current[0] - previous[0]) * 0.008;
-      goal.phi = clamp(goal.phi - (current[1] - previous[1]) * 0.008, 0.05, 1.45);
-      dragDistance += Math.abs(current[0] - previous[0]) + Math.abs(current[1] - previous[1]);
-    }
-    pointers.set(e.pointerId, current);
-
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      const gap = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (lastPinchGap) goal.radius = clamp(goal.radius * lastPinchGap / gap, 7, 48);
-      lastPinchGap = gap;
-      dragDistance = 99;
-    }
-  };
-
-  canvas.onpointerup = canvas.onpointercancel = (e) => {
-    pointers.delete(e.pointerId);
-    lastPinchGap = 0;
-    const wasTap = e.type === 'pointerup' && dragDistance < 6;
-    if (!wasTap) return;
-
-    const bounds = canvas.getBoundingClientRect();
-    const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(new THREE.Vector2(
-      ((e.clientX - bounds.left) / bounds.width) * 2 - 1,
-      -((e.clientY - bounds.top) / bounds.height) * 2 + 1
-    ), camera);
-    const hit = raycaster.intersectObjects(pickables)[0];
-    if (!hit) return;
-    const entry = locations.find((item) => item.place === hit.object.userData.place);
-    if (entry) pickLocation(entry.name);
-  };
-
-  canvas.onwheel = (e) => {
-    e.preventDefault();
-    goal.radius = clamp(goal.radius * (1 + e.deltaY * 0.001), 7, 48);
-  };
-
-  window.onresize = () => {
-    const newWidth = container.clientWidth;
-    if (!newWidth) return;
-    renderer.setSize(newWidth, container.clientHeight);
-    camera.aspect = newWidth / container.clientHeight;
-    camera.updateProjectionMatrix();
-  };
-
-  campusMap = {
-    focus(name) {
-      Object.values(bodies).flat().forEach((mesh) => mesh.material.color.setHex(mesh.userData.baseColor));
-      floorMarker.visible = false;
-      const entry = locations.find((item) => item.name === name);
-
-      if (!entry) {
-        pin.visible = false;
-        Object.assign(goal, { tx: 0, tz: 0, radius: 34, phi: 1 });
-        return;
-      }
-
-      const [x, z, w, d] = campusPlaces[entry.place].box;
-      if (entry.floor) {
-        floorMarker.scale.set(w + 0.1, FLOOR_HEIGHT - 0.1, d + 0.1);
-        floorMarker.position.set(x, (entry.floor - 0.5) * FLOOR_HEIGHT, z);
-        floorMarker.visible = true;
-      } else {
-        (bodies[entry.place] || []).forEach((mesh) => mesh.material.color.setHex(0xffb020));
-      }
-      pin.position.set(x, tops[entry.place] + 1.2, z);
-      pin.visible = true;
-      Object.assign(goal, { tx: x, tz: z, radius: Math.max(9, Math.max(w, d) * 1.1 + 5), phi: 0.9 });
-    },
-    topDown() {
-      Object.assign(goal, { phi: 0.05, radius: 38, tx: 0, tz: 0 });
-    },
-    toggleRotate() {
-      autoRotate = !autoRotate;
-      $('#rotate-btn').textContent = autoRotate ? 'Stop rotating' : 'Auto-rotate';
-    },
-  };
-  campusMap.focus(state.selectedLocation);
-
-  (function animate() {
-    if (!document.body.contains(canvas)) return;
-    requestAnimationFrame(animate);
-
-    if (autoRotate) goal.theta += 0.004;
-    for (const key in view) view[key] += (goal[key] - view[key]) * 0.12;
-    pin.rotation.y += 0.03;
-
-    camera.position.set(
-      view.tx + view.radius * Math.sin(view.phi) * Math.sin(view.theta),
-      view.radius * Math.cos(view.phi),
-      view.tz + view.radius * Math.sin(view.phi) * Math.cos(view.theta)
-    );
-    camera.lookAt(view.tx, 0.5, view.tz);
-    renderer.render(scene, camera);
-  })();
-}
-
-
-const pages = {
-  student: {
-    home: studentHome, explore: studentExplore, my: studentMyEvents, calendar: studentCalendar,
-    notifications: notificationsPage, map: renderMapPage, profile: studentProfile, settings: studentSettings,
-  },
-  org: {
-    home: orgDashboard, events: orgMyEvents, create: orgCreateEvent, attendees: orgAttendees,
-    analytics: orgAnalytics, notifications: notificationsPage, map: renderMapPage,
-    profile: orgProfile, settings: orgSettings,
-  },
-  admin: {
-    home: adminDashboard, organizations: adminOrganizations, events: adminEventApprovals,
-    users: adminUsers, reports: adminReports, notifications: notificationsPage, map: renderMapPage,
-    profile: adminProfile, settings: adminSettings,
-  },
-};
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', renderLogin);
-} else {
-  renderLogin();
-}
+    const blocked = footprints.some(([bx, bz, w, d]) => Math.abs(bx - x) < w / 
