@@ -3,7 +3,25 @@ const $ = (selector) => document.querySelector(selector);
 const EMAIL_DOMAIN = '@ortigas-cainta.sti.edu.ph';
 const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const CATEGORIES = ['Academic', 'Sports', 'Social', 'Workshop', 'Arts'];
-const COURSES = ['Student Council', 'CS/IT', 'CPE', 'BMMA', 'TM', 'HM', 'General', 'Criminology', 'BACOM', 'Psychology'];
+const ALL_PROGRAMS = [
+  'BS in Computer Science',
+  'BS in Information Technology',
+  'BS in Computer Engineering',
+  'BS in Entertainment and Multimedia Computing',
+  'BS in Multimedia Arts',
+  'BS in Tourism Management',
+  'BS in Hospitality Management',
+  'BS in Criminology',
+  'BS in Business Administration',
+  'BS in Accountancy',
+  'BS in Accounting Information System',
+  'BA in Communication',
+  'BS in Psychology',
+];
+const COURSES = ['Student Council', 'General (All Courses)', ...ALL_PROGRAMS];
+const STUDENT_COURSES = ALL_PROGRAMS;
+
+const CLOCK_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 
 function isoDate(offsetDays = 0) {
   return new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
@@ -31,7 +49,7 @@ const accounts = [
     password: 'student123',
     name: 'Hyds Balingao',
     studentId: '406812',
-    course: 'BS Computer Science',
+    course: 'BS in Computer Science',
   },
   {
     role: 'org',
@@ -39,7 +57,7 @@ const accounts = [
     password: 'org123',
     accessKey: 'ORG-ALPHA',
     name: 'ALPHA',
-    course: 'CS/IT',
+    course: 'BS in Computer Science',
     members: 64,
   },
   {
@@ -172,40 +190,40 @@ registrations.forEach((registration, index) => {
 const organizations = [
   { name: 'CSG', orgId: 'ORG-CSG', course: 'Student Council', members: 120, status: 'Approved',
     description: 'Central Student Government: the voice of all students.' },
-  { name: 'ALPHA', orgId: 'ORG-ALPHA', course: 'CS/IT', members: 64, status: 'Approved',
+  { name: 'ALPHA', orgId: 'ORG-ALPHA', course: 'BS in Information Technology', members: 64, status: 'Approved',
     description: 'Computer Science and IT students: coding, hackathons and tech talks.' },
-  { name: 'ACES', orgId: 'ORG-ACES', course: 'CPE', members: 48, status: 'Approved',
+  { name: 'ACES', orgId: 'ORG-ACES', course: 'BS in Computer Engineering', members: 48, status: 'Approved',
     description: 'Computer engineering students: robotics, electronics and workshops.' },
-  { name: 'LIKHA', orgId: 'ORG-LIKHA', course: 'BMMA', members: 52, status: 'Approved',
+  { name: 'LIKHA', orgId: 'ORG-LIKHA', course: 'BS in Multimedia Arts', members: 52, status: 'Approved',
     description: 'Multimedia arts students: films, animation and creative showcases.' },
-  { name: 'TMSOC', orgId: 'ORG-TMSOC', course: 'TM', members: 45, status: 'Approved',
+  { name: 'TMSOC', orgId: 'ORG-TMSOC', course: 'BS in Tourism Management', members: 45, status: 'Approved',
     description: 'Tourism management students: tours, trips and industry talks.' },
-  { name: 'HMSOC', orgId: 'ORG-HMSOC', course: 'HM', members: 58, status: 'Approved',
+  { name: 'HMSOC', orgId: 'ORG-HMSOC', course: 'BS in Hospitality Management', members: 58, status: 'Approved',
     description: 'Hospitality management students: culinary and service events.' },
-  { name: 'APERTURE', orgId: 'ORG-APERTURE', course: 'General', members: 40, status: 'Approved',
+  { name: 'APERTURE', orgId: 'ORG-APERTURE', course: 'General (All Courses)', members: 40, status: 'Approved',
     description: 'Photography group open to all students.' },
-  { name: 'LABAN', orgId: 'ORG-LABAN', course: 'General', members: 70, status: 'Approved',
+  { name: 'LABAN', orgId: 'ORG-LABAN', course: 'General (All Courses)', members: 70, status: 'Approved',
     description: 'Sports and wellness group open to all students.' },
-  { name: 'SIBOL', orgId: 'ORG-SIBOL', course: 'General', members: 36, status: 'Approved',
+  { name: 'SIBOL', orgId: 'ORG-SIBOL', course: 'General (All Courses)', members: 36, status: 'Approved',
     description: 'Environment and community service group open to all students.' },
-  { name: 'MUSICA ORCA', orgId: 'ORG-MUSICA', course: 'General', members: 33, status: 'Approved',
+  { name: 'MUSICA ORCA', orgId: 'ORG-MUSICA', course: 'General (All Courses)', members: 33, status: 'Approved',
     description: 'Music and performing arts group open to all students.' },
-  { name: 'CRIM VISION', orgId: 'ORG-CRIM', course: 'Criminology', members: 55, status: 'Approved',
+  { name: 'CRIM VISION', orgId: 'ORG-CRIM', course: 'BS in Criminology', members: 55, status: 'Approved',
     description: 'Criminology students: seminars, simulations and field activities.' },
-  { name: 'ACTIONS', orgId: 'ORG-ACTIONS', course: 'BACOM', members: 47, status: 'Approved',
+  { name: 'ACTIONS', orgId: 'ORG-ACTIONS', course: 'BS in Business Administration', members: 47, status: 'Approved',
     description: 'Business administration and communication students: pitches, fairs and talks.' },
-  { name: 'SEEKOLOHIYA', orgId: 'ORG-SEEK', course: 'Psychology', members: 30, status: 'Approved',
+  { name: 'SEEKOLOHIYA', orgId: 'ORG-SEEK', course: 'BS in Psychology', members: 30, status: 'Approved',
     description: 'Psychology students: wellbeing talks and community outreach.' },
-  { name: 'Chess Club', orgId: 'ORG-CHESSCLUB', course: 'General', members: 18, status: 'Pending',
+  { name: 'Chess Club', orgId: 'ORG-CHESSCLUB', course: 'General (All Courses)', members: 18, status: 'Pending',
     description: 'Weekly chess training and friendly tournaments.' },
-  { name: 'Esports Guild', orgId: 'ORG-ESPORTS', course: 'General', members: 25, status: 'Pending',
+  { name: 'Esports Guild', orgId: 'ORG-ESPORTS', course: 'General (All Courses)', members: 25, status: 'Pending',
     description: 'Organizes campus esports leagues and watch parties.' },
 ];
 
 const userDirectory = [
   { name: 'Hyds Balingao', email: `balingao.406812${EMAIL_DOMAIN}`, role: 'Student', status: 'Active' },
   { name: 'Cheska Fuentes', email: `fuentes.401234${EMAIL_DOMAIN}`, role: 'Student', status: 'Active' },
-  { name:'Mark Jameson Molito', email: `molito.409012${EMAIL_DOMAIN}`, role: 'Student', status: 'Offline' },
+  { name: 'Mark Jameson Molito', email: `molito.409012${EMAIL_DOMAIN}`, role: 'Student', status: 'Offline' },
   ...organizations.filter((org) => org.status === 'Approved').map((org) => ({
     name: org.name,
     email: (org.orgId === 'ORG-ALPHA' ? 'org' : org.name.toLowerCase().replace(/[^a-z0-9]/g, '')) + EMAIL_DOMAIN,
@@ -213,6 +231,8 @@ const userDirectory = [
     status: org.orgId === 'ORG-ALPHA' ? 'Active' : 'Offline',
   })),
 ];
+
+let notificationCounter = 100;
 
 const state = {
   user: null,
@@ -228,13 +248,15 @@ const state = {
   calendarOffset: 0,
   ticketCounter: 100,
   tabs: {},
+  open: {},
   theme: 'system',
   notifications: [
-    { to: 'student', text: 'Welcome to Campus Event Companion.', time: timestamp(), read: false },
-    { to: 'student', text: 'Schedule update: Intramurals kick-off time confirmed.', time: timestamp(), read: false },
-    { to: 'ORG-ALPHA', text: 'Welcome! Submit your events for review and track them in My Events.', time: timestamp(), read: false },
-    { to: 'admin', text: 'New event for approval: CPE Robotics Workshop (ACES).', time: timestamp(), read: false },
-    { to: 'admin', text: 'New event for approval: Mental Health Awareness Talk (SEEKOLOHIYA).', time: timestamp(), read: false },
+    { id: 1, to: 'student', text: 'Welcome to Campus Event Companion.', time: timestamp(), read: false, link: { page: 'home' } },
+    { id: 2, to: 'student', text: 'Schedule update: Intramurals kick-off time confirmed.', time: timestamp(), read: false,
+      link: { page: 'explore', ref: 'event-8', patch: { query: '', category: 'All', orgFilter: 'All' } } },
+    { id: 3, to: 'ORG-ALPHA', text: 'Welcome! Submit your events for review and track them in My Events.', time: timestamp(), read: false, link: { page: 'events' } },
+    { id: 4, to: 'admin', text: 'New event for approval: CPE Robotics Workshop (ACES).', time: timestamp(), read: false, link: { page: 'events', ref: 'event-3' } },
+    { id: 5, to: 'admin', text: 'New event for approval: Mental Health Awareness Talk (SEEKOLOHIYA).', time: timestamp(), read: false, link: { page: 'events', ref: 'event-13' } },
   ],
   settings: {
     emailNotifications: true,
@@ -308,9 +330,29 @@ function to24Hour(text) {
   return `${String(hours).padStart(2, '0')}:${match[2]}`;
 }
 
-function notify(to, text, setting) {
+function notify(to, text, setting, link) {
   if (setting && state.settings[setting] === false) return;
-  state.notifications.unshift({ to, text, time: timestamp(), read: false });
+  state.notifications.unshift({ id: ++notificationCounter, to, text, time: timestamp(), read: false, link: link || null });
+}
+
+function focusRef(ref) {
+  if (!ref) return;
+  const target = document.querySelector(`[data-ref="${ref}"]`) || document.querySelector(`[data-open-key="${ref}"]`);
+  if (!target) return;
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.classList.add('flash');
+  setTimeout(() => target.classList.remove('flash'), 2400);
+}
+
+function openNotification(id) {
+  const item = state.notifications.find((n) => n.id === id);
+  if (!item || !item.link) return;
+  const { page, ref, patch } = item.link;
+  if (patch) Object.assign(state, patch);
+  if (page === 'attendees') state.tabs.attendees = 'active';
+  if (ref && ref.startsWith('org-')) state.open[ref] = true;
+  navigate(state.user.role, page);
+  setTimeout(() => focusRef(ref), 60);
 }
 
 function notificationKeys() {
@@ -325,9 +367,9 @@ const unreadCount = () => myNotifications().filter((item) => !item.read).length;
 function notificationsPage() {
   const list = myNotifications();
   const cards = list.map((item) => `
-    <div class="card notification ${item.read ? '' : 'unread'}">
+    <div class="card notification ${item.read ? '' : 'unread'} ${item.link ? 'clickable' : ''}" ${item.link ? `onclick="openNotification(${item.id})" role="button" tabindex="0" onkeydown="if(event.key==='Enter')openNotification(${item.id})"` : ''}>
       <div><p class="note-text">${item.text}</p><p class="text-small">${item.time}</p></div>
-      ${item.read ? '' : badge('New', 'info')}
+      <div class="row nowrap">${item.read ? '' : badge('New', 'info')}${item.link ? '<span class="view-hint">View ›</span>' : ''}</div>
     </div>`).join('');
   list.forEach((item) => { item.read = true; });
   return cards || '<p>You’re all caught up. Nothing new right now.</p>';
@@ -346,9 +388,9 @@ function statusTone(status) {
 
 const statCard = (value, label) => `<div class="card stat"><b>${value}</b><p>${label}</p></div>`;
 
-function dataTable(headers, rows) {
+function dataTable(headers, rows, refs = []) {
   const head = headers.map((text) => `<th>${text}</th>`).join('');
-  const body = rows.map((cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('');
+  const body = rows.map((cells, i) => `<tr${refs[i] ? ` data-ref="${refs[i]}"` : ''}>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('');
   return `<div class="table-wrap card"><table><tr>${head}</tr>${body}</table></div>`;
 }
 
@@ -373,15 +415,18 @@ function dateBox(isoDateString) {
 function eventRow(event, actionHtml = '') {
   const org = orgOf(event);
   return `
-    <div class="card event-row">
+    <div class="card event-card" data-ref="event-${event.id}">
+      ${event.image ? `<img class="event-cover" alt="" src="${event.image}">` : ''}
+      <div class="event-row">
       ${dateBox(event.date)}
       <div>
         <h3>${event.title}</h3>
         <p>${event.time} · ${event.venue} ·
           <a class="link" onclick="showEventOnMap(${event.id})">View on map</a></p>
-        <p class="org-line">${badge(org.name + (org.course ? ' · ' + org.course : ''), 'info')}</p>
+        <p class="org-line">${badge(org.name, 'info')}${org.course ? ` <span class="text-small">${org.course}</span>` : ''}</p>
       </div>
       ${actionHtml}
+      </div>
     </div>`;
 }
 
@@ -399,6 +444,32 @@ function setTab(key, value) {
   render();
 }
 
+const openClass = (key) => (state.open[key] ? 'open' : '');
+
+function toggleOpen(key) {
+  state.open[key] = !state.open[key];
+  document.querySelectorAll('[data-open-key]').forEach((element) => {
+    if (element.dataset.openKey !== key) return;
+    element.classList.toggle('open', state.open[key]);
+    const head = element.querySelector(':scope > [aria-expanded]');
+    if (head) head.setAttribute('aria-expanded', String(state.open[key]));
+  });
+}
+
+function collapsible(key, headHtml, bodyHtml, extraClass = '') {
+  const open = Boolean(state.open[key]);
+  return `
+    <div class="collapsible ${extraClass} ${openClass(key)}" data-open-key="${key}">
+      <div class="collapsible-head" role="button" tabindex="0" aria-expanded="${open}"
+           onclick="toggleOpen('${key}')"
+           onkeydown="if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggleOpen('${key}'); }">
+        <div>${headHtml}</div>
+        <span class="chev" aria-hidden="true">&#9662;</span>
+      </div>
+      <div class="collapsible-body"><div class="collapsible-inner"><div class="collapsible-content">${bodyHtml}</div></div></div>
+    </div>`;
+}
+
 function toast(message) {
   const element = $('#toast');
   element.textContent = message;
@@ -413,8 +484,9 @@ function openModal(html) {
 }
 
 function closeModal() {
-  if (qrScanner) { qrScanner.clear().catch(() => {}); qrScanner = null; }
-  stopScanner();
+  const scanner = qrScanner;
+  qrScanner = null;
+  if (scanner) scanner.stop().then(() => scanner.clear()).catch(() => {});
   $('#modal-root').innerHTML = '';
 }
 
@@ -613,7 +685,7 @@ function logout() {
 
 const SIGNUP_FIELDS = {
   student: [
-    ['Full Name', 'text'], ['Student ID', 'text'], ['Course', 'text'],
+    ['Full Name', 'text'], ['Student ID', 'text'], ['Course', 'course'],
     ['School Email', 'email'], ['Password', 'password'], ['Confirm Password', 'password'],
   ],
   org: [
@@ -628,6 +700,16 @@ function signupField([label, type], index) {
   let input;
   if (type === 'textarea') {
     input = `<textarea id="${id}" rows="3"></textarea>`;
+  } else if (type === 'course') {
+    input = `
+      <div class="combo">
+        <input id="${id}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="course-list"
+               placeholder="Select or type your course"
+               onfocus="comboOpen(true)" oninput="comboOpen(false)" onkeydown="comboKey(event)" onblur="comboClose()">
+        <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show courses"
+                onmousedown="event.preventDefault()" onclick="comboToggle()">&#9662;</button>
+        <ul id="course-list" class="combo-list" role="listbox"></ul>
+      </div>`;
   } else if (type === 'select') {
     input = `<select id="${id}">${COURSES.map((course) => `<option>${course}</option>`).join('')}</select>`;
   } else {
@@ -695,7 +777,7 @@ function handleSignup(event) {
       name: account.name, orgId, course, members: account.members, status: 'Pending', description: account.description,
     });
     userDirectory.push({ name: account.name, email, role: 'Organization', status: 'Offline' });
-    notify('admin', `New organization registered: ${account.name} (${course}).`, 'newOrgSignups');
+    notify('admin', `New organization registered: ${account.name} (${course}).`, 'newOrgSignups', { page: 'organizations', ref: 'org-' + orgId });
   } else {
     const [name, studentId, course, rawEmail] = values;
     const email = rawEmail.toLowerCase();
@@ -734,6 +816,7 @@ function navigate(role, page) {
   }
   state.page = page;
   state.editingEventId = 0;
+  eventImageDraft = { owner: -1, data: '' };
   render();
   scrollTo(0, 0);
 }
@@ -748,6 +831,7 @@ function render() {
   document.body.dataset.role = role;
 
   const content = pages[role][state.page]();
+  const isWidePage = state.page === 'map' || (role === 'student' && state.page === 'home');
   const unread = unreadCount();
 
   const links = NAV[role].map(([key, label]) => {
@@ -773,7 +857,7 @@ function render() {
           <b>${pageTitle}</b>
           <span class="user-chip">${avatar(user, 30)}${user.name}</span>
         </header>
-        <main class="page">${content}</main>
+        <main class="page ${isWidePage ? 'wide' : ''}">${content}</main>
       </div>
     </div>`;
 
@@ -798,18 +882,26 @@ function studentHome() {
   const orgChips = organizations.filter((org) => org.status === 'Approved').map((org) =>
     `<button class="chip" onclick="browseOrg('${org.name}')">${org.name}</button>`
   ).join('');
-  const upcoming = liveEvents().slice(0, 3).map((event) => eventRow(event, registerButton(event))).join('');
+  const upcoming = liveEvents().slice(0, 4).map((event) => eventRow(event, registerButton(event))).join('');
 
   return `
-    <h2>Welcome Back, ${firstName}!</h2>
-    <p>Find something exciting happening on campus.</p>
-    <h3 class="mt-lg">Categories</h3>
-    <div class="row mt-sm">${categoryChips}</div>
-    <h3 class="mt-lg">Browse by Organization</h3>
-    <div class="row mt-sm">${orgChips}</div>
-    <h3 class="mt-lg">Upcoming Events</h3>
-    ${upcoming}
-    <button class="btn secondary" onclick="browseCategory('All')">View all events</button>`;
+    <section class="home-banner">
+      <h2>Welcome Back, ${firstName}!</h2>
+      <p>Find something exciting happening on campus.</p>
+    </section>
+
+    <div class="home-grid">
+      <section>
+        <h3>Upcoming Events</h3>
+        ${upcoming}
+        <button class="btn secondary" onclick="browseCategory('All')">View all events</button>
+      </section>
+
+      <aside class="home-side">
+        <div class="card"><h3>Categories</h3><div class="row mt-sm">${categoryChips}</div></div>
+        <div class="card"><h3>Browse by Organization</h3><div class="row mt-sm">${orgChips}</div></div>
+      </aside>
+    </div>`;
 }
 
 function browseCategory(category) {
@@ -917,6 +1009,7 @@ function openRegistration(eventId) {
   const event = findEvent(eventId);
   const user = state.user;
   openModal(`
+    ${event.image ? `<img class="event-cover modal-cover" alt="" src="${event.image}">` : ''}
     <h2>Register for ${event.title}</h2>
     <p>${event.date} · ${event.time} · ${event.venue}</p>
     <label>Full name</label><input value="${user.name}" readonly>
@@ -936,8 +1029,8 @@ function confirmRegistration(eventId) {
   registrations.push({
     eventId, name: state.user.name, email: state.user.email, status: 'Pending', ticket,
   });
-  notify(state.user.email, `Your registration for ${event.title} is confirmed.`, 'registrationConfirmations');
-  notify(event.orgId, `${state.user.name} registered for ${event.title}.`, 'newRegistrations');
+  notify(state.user.email, `Your registration for ${event.title} is confirmed.`, 'registrationConfirmations', { page: 'my', ref: 'event-' + eventId });
+  notify(event.orgId, `${state.user.name} registered for ${event.title}.`, 'newRegistrations', { page: 'attendees', patch: { attendeeEventId: eventId } });
 
   openModal(`
     <div class="center">
@@ -961,7 +1054,8 @@ function showTicket(eventId) {
     <div class="center">
       <h2>${event.title}</h2>
       <div class="mt-md"><span class="qr-box" id="qr-box"></span></div>
-      <p class="mt-sm">Show this code on the day of the event.</p>
+      <p class="mt-sm">Ticket ${registration.ticket}</p>
+      <p class="text-small">Show this code on the day of the event.</p>
       <div class="mt-sm"><button class="btn secondary" onclick="closeModal()">Close</button></div>
     </div>`);
   drawQr('qr-box', registration.ticket);
@@ -1036,7 +1130,7 @@ function orgMyEvents() {
       `<div class="row nowrap">${actions.join('') || '—'}</div>`,
     ];
   });
-  return dataTable(['Event', 'Date', 'Venue', 'Registered', 'Review', 'Status', 'Actions'], rows);
+  return dataTable(['Event', 'Date', 'Venue', 'Registered', 'Review', 'Status', 'Actions'], rows, orgEvents().map((event) => 'event-' + event.id));
 }
 
 function cancelEvent(eventId) {
@@ -1056,7 +1150,7 @@ function confirmCancelEvent(eventId) {
   registrations
     .filter((registration) => registration.eventId === eventId)
     .forEach((registration) => {
-      notify(registration.email, `“${event.title}” was cancelled by ${orgOf(event).name}.`, 'eventChanges');
+      notify(registration.email, `“${event.title}” was cancelled by ${orgOf(event).name}.`, 'eventChanges', { page: 'my', ref: 'event-' + eventId });
     });
   closeModal();
   toast('Event cancelled');
@@ -1070,8 +1164,51 @@ function reviseEvent(eventId) {
   scrollTo(0, 0);
 }
 
+let eventImageDraft = { owner: -1, data: '' };
+
+function uploadEventImage(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return toast('Please choose an image file');
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1000 / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      eventImageDraft.data = canvas.toDataURL('image/jpeg', 0.8);
+      refreshImagePreview();
+    };
+    img.onerror = () => toast('Could not read that image');
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+function removeEventImage() {
+  eventImageDraft.data = '';
+  refreshImagePreview();
+}
+
+function refreshImagePreview() {
+  const box = $('#image-preview');
+  if (box) box.innerHTML = imagePreviewHtml();
+}
+
+const imagePreviewHtml = () => eventImageDraft.data
+  ? `<img class="event-cover preview" alt="Event cover preview" src="${eventImageDraft.data}">
+     <button type="button" class="btn secondary mt-sm" onclick="removeEventImage()">Remove image</button>`
+  : '<p class="text-small">No image yet. A cover photo makes your event stand out.</p>';
+
 function orgCreateEvent() {
   const editing = findEvent(state.editingEventId);
+  if (eventImageDraft.owner !== state.editingEventId) {
+    eventImageDraft = { owner: state.editingEventId, data: editing && editing.image ? editing.image : '' };
+  }
   const [venue, ...roomParts] = editing ? editing.venue.split(', ') : [''];
   const selected = (isSelected) => (isSelected ? 'selected' : '');
 
@@ -1088,8 +1225,11 @@ function orgCreateEvent() {
       <input id="new-title" value="${editing ? editing.title : ''}">
       <label for="new-date">Date</label>
       <input id="new-date" type="date" value="${editing ? editing.date : ''}">
-      <label for="new-time">Time</label>
-      <input id="new-time" type="time" value="${editing ? to24Hour(editing.time) : '09:00'}">
+      <label for="new-time-btn">Time</label>
+      <input id="new-time" type="hidden" value="${editing ? to24Hour(editing.time) : '09:00'}">
+      <button type="button" id="new-time-btn" class="time-btn" onclick="openClock()">
+        <span id="new-time-text">${editing ? editing.time : '9:00 AM'}</span>${CLOCK_ICON}
+      </button>
       <label for="new-venue">Venue</label>
       <select id="new-venue">${venueOptions}</select>
       <label for="new-room">Room or area (optional)</label>
@@ -1100,6 +1240,9 @@ function orgCreateEvent() {
       <textarea id="new-description" rows="3" placeholder="What is this event about?">${editing ? editing.description : ''}</textarea>
       <label for="new-capacity">Capacity</label>
       <input id="new-capacity" type="number" value="${editing ? editing.capacity : 100}">
+      <label for="new-image">Event image (optional)</label>
+      <input id="new-image" type="file" accept="image/*" class="file-input" onchange="uploadEventImage(this)">
+      <div id="image-preview" class="image-preview">${imagePreviewHtml()}</div>
       <p class="mt-sm">An admin reviews every event before students can see it.</p>
       <div class="mt-sm"><button class="btn" onclick="submitEvent()">${editing ? 'Resubmit for Review' : 'Submit for Review'}</button></div>
     </div>`;
@@ -1118,18 +1261,21 @@ function submitEvent() {
     venue: $('#new-venue').value + (room ? ', ' + escapeHtml(room) : ''),
     capacity: Number(value('new-capacity')) || 100,
     description: escapeHtml(value('new-description')),
+    image: eventImageDraft.data,
   };
 
   const existing = findEvent(state.editingEventId);
   if (existing) {
     Object.assign(existing, details, { status: 'Pending review', revision: false });
-    notify('admin', `Revised event sent back for review: ${existing.title} (${state.user.name}).`, 'newSubmissions');
+    notify('admin', `Revised event sent back for review: ${existing.title} (${state.user.name}).`, 'newSubmissions', { page: 'events', ref: 'event-' + existing.id });
   } else {
-    events.push({ id: Date.now(), ...details, orgId: state.user.accessKey, status: 'Pending review', revision: false });
-    notify('admin', `New event for approval: ${details.title} (${state.user.name}).`, 'newSubmissions');
+    const newId = Date.now();
+    events.push({ id: newId, ...details, orgId: state.user.accessKey, status: 'Pending review', revision: false });
+    notify('admin', `New event for approval: ${details.title} (${state.user.name}).`, 'newSubmissions', { page: 'events', ref: 'event-' + newId });
   }
 
   state.editingEventId = 0;
+  eventImageDraft = { owner: -1, data: '' };
   toast('Submitted for admin review');
   state.page = 'events';
   render();
@@ -1187,84 +1333,59 @@ function toggleCheckIn(registrationIndex) {
   render();
 }
 
-let cameraStream = null;
-
 const setScanMessage = (text) => {
   const element = $('#scan-message');
   if (element) element.textContent = text;
 };
 
 let qrScanner = null;
- 
+let lastCode = '';
+let lastTime = 0;
+
 function openScanner() {
-  openModal(`
-    <h2>Scan ticket QR</h2>
-    <div id="my-qr-reader"></div>
-    <p id="scan-message">Point the camera at the students QR code.</p>
-    <label for="ticket-code">Or type the ticket code</label>
-    <div class="row nowrap">
-      <input id="ticket-code" placeholder="CEC-2611-0001">
-      <button class="btn no-wrap-btn" onclick="checkInByTicket($('#ticket-code').value)">Check in</button>
-    </div>
-    <div class="mt-sm"><button class="btn secondary" onclick="closeModal()">Close</button></div>`);
- 
-  qrScanner = new Html5QrcodeScanner('my-qr-reader', { fps: 10, qrbox: 250 });
-  qrScanner.render((decodedText) => checkInByTicket(decodedText));
-}
- 
+  $('#modal-root').innerHTML = `
+    <div class="scan-screen">
+      <div class="scan-top">
+        <button class="btn" onclick="closeModal()">✕ Close</button>
+        <b>Scan QR</b>
+      </div>
+      <div class="scan-body">
+        <div id="my-qr-reader"></div>
+        <p id="scan-message" class="scan-hint">Align the QR code inside the frame</p>
+      </div>
+      <details class="scan-manual">
+        <summary>Enter code manually</summary>
+        <div class="row nowrap">
+          <input id="ticket-code" placeholder="CEC-2611-0001">
+          <button class="btn no-wrap-btn" onclick="checkInByTicket($('#ticket-code').value)">Check in</button>
+        </div>
+      </details>
+    </div>`;
 
-function startScanning(stream) {
-  cameraStream = stream;
-  const video = $('#scanner-video');
-  video.srcObject = stream;
-  video.play();
+  if (typeof Html5Qrcode === 'undefined') {
+    return setScanMessage('Scanner did not load. Enter the code manually.');
+  }
 
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-
-  (function scanFrame() {
-    if (!cameraStream) return;
-    if (video.readyState === 4) {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      context.drawImage(video, 0, 0);
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-      const code = jsQR(pixels.data, pixels.width, pixels.height);
-      if (code && checkInByTicket(code.data)) return;
-    }
-    requestAnimationFrame(scanFrame);
-  })();
-}
-
-function stopScanner() {
-  if (!cameraStream) return;
-  cameraStream.getTracks().forEach((track) => track.stop());
-  cameraStream = null;
-}
-
-function scanPhoto(input) {
-  const file = input.files[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = () => {
-    const image = new Image();
-    image.onload = () => {
-      const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width * scale;
-      canvas.height = image.height * scale;
-      const context = canvas.getContext('2d');
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-      const code = typeof jsQR !== 'undefined' && jsQR(pixels.data, pixels.width, pixels.height);
-      if (!code) return setScanMessage('No QR code found in that photo. Try again, closer and steady.');
-      checkInByTicket(code.data);
-    };
-    image.src = reader.result;
-  };
-  reader.readAsDataURL(file);
+  qrScanner = new Html5Qrcode('my-qr-reader');
+  qrScanner.start(
+    { facingMode: 'environment' },
+    {
+      fps: 10,
+      qrbox: (width, height) => {
+        const size = Math.floor(Math.min(width, height) * 0.7);
+        return { width: size, height: size };
+      },
+    },
+    (text) => {
+      const now = Date.now();
+      if (text === lastCode && now - lastTime < 2500) return;
+      lastCode = text;
+      lastTime = now;
+      if (navigator.vibrate) navigator.vibrate(80);
+      checkInByTicket(text);
+    },
+    () => {}
+  ).catch(() => setScanMessage('Camera blocked. Allow camera access, or enter the code manually.'));
 }
 
 function checkInByTicket(code) {
@@ -1308,7 +1429,7 @@ function orgProfile() {
   const user = state.user;
   return profilePage('Organization', [
     ['Organization', user.name], ['Organization ID', user.accessKey],
-    ['Course', user.course || 'General'], ['Members', user.members],
+    ['Course', user.course || 'General (All Courses)'], ['Members', user.members],
     ['Login email', user.email], ['Description', user.description || organizations.find((o) => o.orgId === user.accessKey).description],
   ]);
 }
@@ -1343,23 +1464,63 @@ function adminDashboard() {
     </div>`;
 }
 
+function orgEmail(org) {
+  return (org.orgId === 'ORG-ALPHA' ? 'org' : org.name.toLowerCase().replace(/[^a-z0-9]/g, '')) + EMAIL_DOMAIN;
+}
+
+function eventStatusLabel(event) {
+  if (event.cancelled) return 'Cancelled';
+  if (event.status === 'Live' || event.status === 'Archived') return event.status;
+  return reviewLabel(event);
+}
+
 function adminOrganizations() {
-  return organizations.map((org, index) => {
+  const ordered = organizations.map((org, index) => ({ org, index })).reverse()
+    .sort((a, b) => (b.org.status === 'Pending') - (a.org.status === 'Pending'));
+  return ordered.map(({ org, index }) => {
     const isPending = org.status === 'Pending';
-    return `
-      <div class="card mt-sm">
-        <div class="row spread">
-          <h3>${org.name}</h3>
-          ${isPending ? '' : badge(org.status, statusTone(org.status))}
-        </div>
-        <p>${org.description || 'No description.'}</p>
-        <p class="mt-sm">${badge('Course: ' + org.course, 'info')} Org ID ${org.orgId} · ${org.members} members</p>
-        ${isPending ? `
-          <div class="row mt-sm">
-            <button class="btn success" onclick="setOrganizationStatus(${index}, 'Approved')">Approve</button>
-            <button class="btn danger" onclick="setOrganizationStatus(${index}, 'Rejected')">Reject</button>
-          </div>` : ''}
-      </div>`;
+    const list = events.filter((event) => event.orgId === org.orgId);
+    const listIds = list.map((event) => event.id);
+    const liveCount = list.filter((event) => event.status === 'Live' && !event.cancelled).length;
+    const pendingCount = list.filter((event) => event.status === 'Pending review').length;
+    const registered = registrations.filter((r) => listIds.includes(r.eventId)).length;
+
+    const head = `
+      <div class="row spread">
+        <h3>${org.name}</h3>
+        ${isPending ? '' : badge(org.status, statusTone(org.status))}
+      </div>
+      <p>${org.description || 'No description.'}</p>
+      <p class="mt-sm">${badge('Course: ' + org.course, 'info')} Org ID ${org.orgId} · ${org.members} members</p>
+      ${isPending ? `
+        <div class="row mt-sm">
+          <button class="btn success" onclick="event.stopPropagation(); setOrganizationStatus(${index}, 'Approved')">Approve</button>
+          <button class="btn danger" onclick="event.stopPropagation(); setOrganizationStatus(${index}, 'Rejected')">Reject</button>
+        </div>` : ''}`;
+
+    const details = [
+      ['Organization', org.name], ['Organization ID', org.orgId], ['Course', org.course],
+      ['Members', org.members], ['Status', org.status], ['Login email', orgEmail(org)],
+      ['Events', `${list.length} total · ${liveCount} live · ${pendingCount} pending`],
+      ['Registrations', registered],
+    ].map(([label, value]) => `<div class="detail"><p class="text-small">${label}</p><b>${value}</b></div>`).join('');
+
+    const eventRows = list.length
+      ? list.map((event) => `
+          <div class="org-event">
+            <div><b>${event.title}</b><p class="text-small">${event.date} · ${event.time} · ${event.venue}</p></div>
+            ${badge(eventStatusLabel(event), statusTone(eventStatusLabel(event)))}
+          </div>`).join('')
+      : '<p>No events yet.</p>';
+
+    const body = `
+      <h3>About</h3>
+      <p class="org-about">${org.description || 'No description.'}</p>
+      <div class="grid details-grid">${details}</div>
+      <h3>Events</h3>
+      <div class="org-events">${eventRows}</div>`;
+
+    return collapsible('org-' + org.orgId, head, body, 'card mt-sm org-card');
   }).join('');
 }
 
@@ -1367,6 +1528,20 @@ function setOrganizationStatus(index, status) {
   organizations[index].status = status;
   toast(`${organizations[index].name} ${status.toLowerCase()}`);
   render();
+}
+
+function reviewActions(event) {
+  if (event.status === 'Live') return '<p class="decision ok">✓ Approved. This event is live for students.</p>';
+  if (event.status === 'Rejected') return '<p class="decision bad">✕ Rejected. The organization was notified.</p>';
+  if (event.status === 'Pending review' && event.revision) {
+    return '<p class="decision warn">On hold. Waiting for the organization to revise and resubmit.</p>';
+  }
+  if (event.status !== 'Pending review') return '';
+  return `<div class="row">
+        <button class="btn success" onclick="setEventStatus(${event.id}, 'Live')">Approve</button>
+        <button class="btn secondary" onclick="setEventStatus(${event.id}, 'Pending review')">Hold</button>
+        <button class="btn danger" onclick="setEventStatus(${event.id}, 'Rejected')">Reject</button>
+      </div>`;
 }
 
 function eventDetailCard(event) {
@@ -1380,7 +1555,8 @@ function eventDetailCard(event) {
 
   const review = reviewLabel(event);
   return `
-    <div class="card mt-sm">
+    <div class="card mt-sm" data-ref="event-${event.id}">
+      ${event.image ? `<img class="event-cover" alt="" src="${event.image}">` : ''}
       <div class="row spread">
         <h3>${event.title}</h3>
         <div class="row">
@@ -1389,18 +1565,16 @@ function eventDetailCard(event) {
       </div>
       <p>${event.description || 'No description.'}</p>
       <div class="grid details-grid">${details}</div>
-      <div class="row">
-        <button class="btn success" onclick="setEventStatus(${event.id}, 'Live')">Approve</button>
-        <button class="btn secondary" onclick="setEventStatus(${event.id}, 'Pending review')">Hold</button>
-        <button class="btn danger" onclick="setEventStatus(${event.id}, 'Rejected')">Reject</button>
-      </div>
+      ${reviewActions(event)}
     </div>`;
 }
 
 function adminEventApprovals() {
+  const rank = (event) => (event.status === 'Pending review' ? (event.revision ? 1 : 0) : 2);
   const reviewable = events
     .filter((event) => event.status !== 'Archived')
-    .sort((a, b) => (a.status === 'Pending review' ? 0 : 1) - (b.status === 'Pending review' ? 0 : 1));
+    .reverse()
+    .sort((a, b) => rank(a) - rank(b));
   const waiting = reviewable.filter((event) => event.status === 'Pending review' && !event.revision).length;
 
   return `<p>${waiting} event${waiting === 1 ? '' : 's'} waiting for your review.</p>
@@ -1417,7 +1591,7 @@ function setEventStatus(eventId, status) {
     'Pending review': `“${event.title}” is on hold. Please revise it and submit it again.`,
     'Rejected': `“${event.title}” was rejected by the admin.`,
   };
-  notify(event.orgId, messages[status], 'reviewUpdates');
+  notify(event.orgId, messages[status], 'reviewUpdates', { page: 'events', ref: 'event-' + event.id });
   toast(`Event ${status === 'Live' ? 'approved' : status === 'Rejected' ? 'rejected' : 'put on hold'}`);
   render();
 }
@@ -1534,15 +1708,33 @@ function appearanceSection() {
 }
 
 function securitySection() {
+  const dots = '•'.repeat(Math.min(Math.max(state.user.password.length, 8), 16));
+  const head = '<h3>Security</h3><p>Your password and sign-in protection.</p>';
+
+  const passwordRow = `
+    <div class="setting-row">
+      <div><b>Password</b><p class="password-dots">${dots}</p></div>
+      <button type="button" class="btn secondary" onclick="toggleOpen('change-password')">Change password</button>
+    </div>`;
+
   const form = `
-    <label for="password-old">Current password</label>
-    <input id="password-old" type="password" autocomplete="current-password">
-    <label for="password-new">New password</label>
-    <input id="password-new" type="password" autocomplete="new-password">
-    <label for="password-confirm">Confirm new password</label>
-    <input id="password-confirm" type="password" autocomplete="new-password">
-    <div class="mt-sm"><button class="btn" onclick="changePassword()">Update Password</button></div>`;
-  return settingsSection('Security', 'Use at least 8 characters, and don’t reuse a password from another site.', [form]);
+    <div class="collapsible ${openClass('change-password')}" data-open-key="change-password">
+      <div class="collapsible-body"><div class="collapsible-inner"><div class="collapsible-content">
+        <label for="password-old">Current password</label>
+        <input id="password-old" type="password" autocomplete="current-password">
+        <label for="password-new">New password</label>
+        <input id="password-new" type="password" autocomplete="new-password">
+        <label for="password-confirm">Confirm new password</label>
+        <input id="password-confirm" type="password" autocomplete="new-password">
+        <p class="mt-sm">Use at least 8 characters, and don’t reuse a password from another site.</p>
+        <div class="row mt-sm">
+          <button type="button" class="btn" onclick="changePassword()">Update Password</button>
+          <button type="button" class="btn secondary" onclick="toggleOpen('change-password')">Cancel</button>
+        </div>
+      </div></div></div>
+    </div>`;
+
+  return collapsible('security', head, passwordRow + form, 'card settings-card');
 }
 
 function accountSection() {
@@ -1602,8 +1794,185 @@ function changePassword() {
   if (newPassword !== confirmation) return toast('New passwords don’t match');
 
   state.user.password = newPassword;
+  state.open['change-password'] = false;
   toast('Password changed');
   render();
+}
+
+let comboIndex = -1;
+
+function comboInput() {
+  return $('#signup-2');
+}
+
+function comboMatches(showAll) {
+  const query = comboInput().value.trim().toLowerCase();
+  return showAll || !query ? STUDENT_COURSES : STUDENT_COURSES.filter((course) => course.toLowerCase().includes(query));
+}
+
+function comboOpen(showAll) {
+  const list = $('#course-list');
+  if (!list) return;
+  const matches = comboMatches(showAll);
+  comboIndex = -1;
+  list.innerHTML = matches.length
+    ? matches.map((course) =>
+        `<li role="option" data-course="${course}" onmousedown="comboPick(event)">${course}</li>`).join('')
+    : '<li class="combo-empty">No match. What you type will be used as your course.</li>';
+  list.classList.add('open');
+}
+
+function comboClose() {
+  const list = $('#course-list');
+  if (list) list.classList.remove('open');
+  comboIndex = -1;
+}
+
+function comboToggle() {
+  const list = $('#course-list');
+  if (list && list.classList.contains('open')) return comboClose();
+  comboInput().focus();
+  comboOpen(true);
+}
+
+function comboPick(event) {
+  event.preventDefault();
+  comboInput().value = event.currentTarget.dataset.course;
+  comboClose();
+}
+
+function comboKey(event) {
+  const list = $('#course-list');
+  const items = list ? [...list.querySelectorAll('li[data-course]')] : [];
+  if (event.key === 'Escape') return comboClose();
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!list.classList.contains('open')) return comboOpen(true);
+    if (!items.length) return;
+    comboIndex = (comboIndex + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((item, index) => item.classList.toggle('active', index === comboIndex));
+    items[comboIndex].scrollIntoView({ block: 'nearest' });
+  } else if (event.key === 'Enter' && comboIndex >= 0 && items[comboIndex]) {
+    event.preventDefault();
+    comboInput().value = items[comboIndex].dataset.course;
+    comboClose();
+  }
+}
+
+let clock = { hour: 9, minute: 0, period: 'AM', mode: 'hour' };
+let clockDragging = false;
+
+function openClock() {
+  const [hours24, minutes] = ($('#new-time').value || '09:00').split(':').map(Number);
+  clock = { hour: hours24 % 12 || 12, minute: minutes, period: hours24 >= 12 ? 'PM' : 'AM', mode: 'hour' };
+
+  openModal(`
+    <h3>Select time</h3>
+    <div class="clock-head">
+      <button type="button" id="clock-hour" class="clock-part" onclick="setClockMode('hour')"></button>
+      <span class="clock-colon">:</span>
+      <button type="button" id="clock-minute" class="clock-part" onclick="setClockMode('minute')"></button>
+      <div class="clock-period">
+        <button type="button" id="clock-am" onclick="setClockPeriod('AM')">AM</button>
+        <button type="button" id="clock-pm" onclick="setClockPeriod('PM')">PM</button>
+      </div>
+    </div>
+    <div id="clock-wrap" class="clock-wrap"></div>
+    <p class="center mt-sm text-small" id="clock-hint"></p>
+    <div class="row mt-md" style="justify-content:flex-end">
+      <button type="button" class="btn secondary" onclick="closeModal()">Cancel</button>
+      <button type="button" class="btn" onclick="confirmClock()">OK</button>
+    </div>`);
+
+  const overlay = $('#modal-root .overlay');
+  if (overlay) overlay.removeAttribute('onclick');
+
+  const wrap = $('#clock-wrap');
+  wrap.addEventListener('pointerdown', clockDown);
+  wrap.addEventListener('pointermove', clockMove);
+  wrap.addEventListener('pointerup', clockUp);
+  wrap.addEventListener('pointercancel', clockUp);
+  drawClock();
+}
+
+function setClockMode(mode) {
+  clock.mode = mode;
+  drawClock();
+}
+
+function setClockPeriod(period) {
+  clock.period = period;
+  drawClock();
+}
+
+function drawClock() {
+  const isHour = clock.mode === 'hour';
+  const angle = isHour ? (clock.hour % 12) * 30 : clock.minute * 6;
+  const radians = (angle * Math.PI) / 180;
+  const handX = 120 + 86 * Math.sin(radians);
+  const handY = 120 - 86 * Math.cos(radians);
+
+  const labels = Array.from({ length: 12 }, (_, slot) => {
+    const value = isHour ? (slot === 0 ? 12 : slot) : slot * 5;
+    if (value === (isHour ? clock.hour : clock.minute)) return '';
+    const slotRadians = (slot * 30 * Math.PI) / 180;
+    const x = 120 + 86 * Math.sin(slotRadians);
+    const y = 120 - 86 * Math.cos(slotRadians);
+    return `<text class="clock-label" x="${x}" y="${y}">${isHour ? value : String(value).padStart(2, '0')}</text>`;
+  }).join('');
+
+  const shown = isHour ? clock.hour : String(clock.minute).padStart(2, '0');
+  $('#clock-wrap').innerHTML = `
+    <svg class="clock-svg" viewBox="0 0 240 240">
+      <circle class="clock-face" cx="120" cy="120" r="116"/>
+      <line class="clock-hand" x1="120" y1="120" x2="${handX}" y2="${handY}"/>
+      <circle class="clock-center" cx="120" cy="120" r="4"/>
+      <circle class="clock-knob" cx="${handX}" cy="${handY}" r="19"/>
+      ${labels}
+      <text class="clock-label on" x="${handX}" y="${handY}">${shown}</text>
+    </svg>`;
+
+  $('#clock-hour').textContent = String(clock.hour).padStart(2, '0');
+  $('#clock-minute').textContent = String(clock.minute).padStart(2, '0');
+  $('#clock-hour').classList.toggle('on', isHour);
+  $('#clock-minute').classList.toggle('on', !isHour);
+  $('#clock-am').classList.toggle('on', clock.period === 'AM');
+  $('#clock-pm').classList.toggle('on', clock.period === 'PM');
+  $('#clock-hint').textContent = isHour ? 'Tap or drag on the clock to set the hour.' : 'Now set the minutes.';
+}
+
+function clockPick(event) {
+  const rect = $('#clock-wrap').getBoundingClientRect();
+  const dx = event.clientX - (rect.left + rect.width / 2);
+  const dy = event.clientY - (rect.top + rect.height / 2);
+  const angle = (((Math.atan2(dx, -dy) * 180) / Math.PI) + 360) % 360;
+  if (clock.mode === 'hour') clock.hour = Math.round(angle / 30) % 12 || 12;
+  else clock.minute = Math.round(angle / 6) % 60;
+  drawClock();
+}
+
+function clockDown(event) {
+  clockDragging = true;
+  event.currentTarget.setPointerCapture(event.pointerId);
+  clockPick(event);
+}
+
+function clockMove(event) {
+  if (clockDragging) clockPick(event);
+}
+
+function clockUp() {
+  if (!clockDragging) return;
+  clockDragging = false;
+  if (clock.mode === 'hour') setClockMode('minute');
+}
+
+function confirmClock() {
+  const hours = (clock.hour % 12) + (clock.period === 'PM' ? 12 : 0);
+  const value = `${String(hours).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`;
+  $('#new-time').value = value;
+  $('#new-time-text').textContent = to12Hour(value);
+  closeModal();
 }
 
 let campusMap = null;
@@ -1612,30 +1981,37 @@ function renderMapPage() {
   return `
     <h2>Campus Map</h2>
     <p>Pick a location to zoom in and drop a pin on it. For rooms inside a building, the floor lights up. Drag to rotate, pinch or scroll to zoom.</p>
-    <div class="row start mt-sm">
-      <div class="card grow-map">
-        <div id="campus-map" class="map-canvas"></div>
-        <div class="row mt-sm">
-          <button class="btn secondary" onclick="pickLocation('')">Overview</button>
-          <button class="btn secondary" onclick="campusMap && campusMap.topDown()">Top-down</button>
-          <button class="btn secondary" id="rotate-btn" onclick="campusMap && campusMap.toggleRotate()">Auto-rotate</button>
-        </div>
+
+    <div class="card mt-sm">
+      <div id="campus-map" class="map-canvas"></div>
+      <div class="row mt-sm">
+        <button class="btn secondary" onclick="pickLocation('')">Overview</button>
+        <button class="btn secondary" onclick="campusMap && campusMap.topDown()">Top-down</button>
+        <button class="btn secondary" id="rotate-btn" onclick="campusMap && campusMap.toggleRotate()">Auto-rotate</button>
       </div>
-      <div class="card grow-side" id="map-sidebar">${renderMapSidebar()}</div>
-    </div>`;
+    </div>
+
+    <section class="card mt-sm">
+      <h3>Locations</h3>
+      <div id="map-locations" class="location-grid">${renderLocationCards()}</div>
+    </section>
+
+    <section class="card mt-sm" id="map-events">${renderMapEvents()}</section>`;
 }
 
-function renderMapSidebar() {
+function renderLocationCards() {
+  return locations.map((place) => `
+    <div class="card location-card ${place.name === state.selectedLocation ? 'active' : ''}" onclick="pickLocation('${place.name}')">
+      <b>${place.name}</b><p>${place.building}</p>
+    </div>`).join('');
+}
+
+function renderMapEvents() {
   const selected = locations.find((place) => place.name === state.selectedLocation);
   const shown = selected ? liveEvents().filter((event) => findLocation(event) === selected) : liveEvents();
 
-  const cards = locations.map((place) => `
-    <div class="card location-card ${place === selected ? 'active' : ''}" onclick="pickLocation('${place.name}')">
-      <b>${place.name}</b><p>${place.building}</p>
-    </div>`).join('');
-
-  const eventList = shown.map((event) => `
-    <div class="mt-sm">
+  const tiles = shown.map((event) => `
+    <div class="map-event">
       <b>${event.title}</b>
       <p>${event.date} · ${event.time}</p>
       <p>${event.venue}</p>
@@ -1643,17 +2019,23 @@ function renderMapSidebar() {
     </div>`).join('');
 
   return `
-    <h3>Locations</h3>${cards}
-    <h3 class="mt-md">${selected ? 'Events at ' + selected.name : 'All Events'}</h3>
-    ${eventList || '<p>No events here yet.</p>'}
-    ${selected ? '<button class="btn secondary" onclick="pickLocation(\'\')">Show all</button>' : ''}`;
+    <div class="row spread">
+      <h3>${selected ? 'Events at ' + selected.name : 'All Events'}</h3>
+      ${selected ? '<button class="btn secondary" onclick="pickLocation(\'\')">Show all</button>' : ''}
+    </div>
+    <div class="event-grid">${tiles || '<p>No events here yet.</p>'}</div>`;
 }
 
 function pickLocation(name) {
   state.selectedLocation = name;
-  const sidebar = $('#map-sidebar');
-  if (sidebar) sidebar.innerHTML = renderMapSidebar();
+  const locationGrid = $('#map-locations');
+  const eventsBox = $('#map-events');
+  if (locationGrid) locationGrid.innerHTML = renderLocationCards();
+  if (eventsBox) eventsBox.innerHTML = renderMapEvents();
   if (campusMap) campusMap.focus(name);
+
+  const mapBox = $('#campus-map');
+  if (name && mapBox) mapBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function showEventOnMap(eventId) {
@@ -1970,127 +2352,4 @@ function initCampusMap() {
   canvas.onpointermove = (e) => {
     const previous = pointers.get(e.pointerId);
     if (!previous) return;
-    const current = [e.clientX, e.clientY];
-
-    if (pointers.size === 1) {
-      goal.theta -= (current[0] - previous[0]) * 0.008;
-      goal.phi = clamp(goal.phi - (current[1] - previous[1]) * 0.008, 0.05, 1.45);
-      dragDistance += Math.abs(current[0] - previous[0]) + Math.abs(current[1] - previous[1]);
-    }
-    pointers.set(e.pointerId, current);
-
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      const gap = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (lastPinchGap) goal.radius = clamp(goal.radius * lastPinchGap / gap, 7, 48);
-      lastPinchGap = gap;
-      dragDistance = 99;
-    }
-  };
-
-  canvas.onpointerup = canvas.onpointercancel = (e) => {
-    pointers.delete(e.pointerId);
-    lastPinchGap = 0;
-    const wasTap = e.type === 'pointerup' && dragDistance < 6;
-    if (!wasTap) return;
-
-    const bounds = canvas.getBoundingClientRect();
-    const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(new THREE.Vector2(
-      ((e.clientX - bounds.left) / bounds.width) * 2 - 1,
-      -((e.clientY - bounds.top) / bounds.height) * 2 + 1
-    ), camera);
-    const hit = raycaster.intersectObjects(pickables)[0];
-    if (!hit) return;
-    const entry = locations.find((item) => item.place === hit.object.userData.place);
-    if (entry) pickLocation(entry.name);
-  };
-
-  canvas.onwheel = (e) => {
-    e.preventDefault();
-    goal.radius = clamp(goal.radius * (1 + e.deltaY * 0.001), 7, 48);
-  };
-
-  window.onresize = () => {
-    const newWidth = container.clientWidth;
-    if (!newWidth) return;
-    renderer.setSize(newWidth, container.clientHeight);
-    camera.aspect = newWidth / container.clientHeight;
-    camera.updateProjectionMatrix();
-  };
-
-  campusMap = {
-    focus(name) {
-      Object.values(bodies).flat().forEach((mesh) => mesh.material.color.setHex(mesh.userData.baseColor));
-      floorMarker.visible = false;
-      const entry = locations.find((item) => item.name === name);
-
-      if (!entry) {
-        pin.visible = false;
-        Object.assign(goal, { tx: 0, tz: 0, radius: 34, phi: 1 });
-        return;
-      }
-
-      const [x, z, w, d] = campusPlaces[entry.place].box;
-      if (entry.floor) {
-        floorMarker.scale.set(w + 0.1, FLOOR_HEIGHT - 0.1, d + 0.1);
-        floorMarker.position.set(x, (entry.floor - 0.5) * FLOOR_HEIGHT, z);
-        floorMarker.visible = true;
-      } else {
-        (bodies[entry.place] || []).forEach((mesh) => mesh.material.color.setHex(0xffb020));
-      }
-      pin.position.set(x, tops[entry.place] + 1.2, z);
-      pin.visible = true;
-      Object.assign(goal, { tx: x, tz: z, radius: Math.max(9, Math.max(w, d) * 1.1 + 5), phi: 0.9 });
-    },
-    topDown() {
-      Object.assign(goal, { phi: 0.05, radius: 38, tx: 0, tz: 0 });
-    },
-    toggleRotate() {
-      autoRotate = !autoRotate;
-      $('#rotate-btn').textContent = autoRotate ? 'Stop rotating' : 'Auto-rotate';
-    },
-  };
-  campusMap.focus(state.selectedLocation);
-
-  (function animate() {
-    if (!document.body.contains(canvas)) return;
-    requestAnimationFrame(animate);
-
-    if (autoRotate) goal.theta += 0.004;
-    for (const key in view) view[key] += (goal[key] - view[key]) * 0.12;
-    pin.rotation.y += 0.03;
-
-    camera.position.set(
-      view.tx + view.radius * Math.sin(view.phi) * Math.sin(view.theta),
-      view.radius * Math.cos(view.phi),
-      view.tz + view.radius * Math.sin(view.phi) * Math.cos(view.theta)
-    );
-    camera.lookAt(view.tx, 0.5, view.tz);
-    renderer.render(scene, camera);
-  })();
-}
-
-
-const pages = {
-  student: {
-    home: studentHome, explore: studentExplore, my: studentMyEvents, calendar: studentCalendar,
-    notifications: notificationsPage, map: renderMapPage, profile: studentProfile, settings: studentSettings,
-  },
-  org: {
-    home: orgDashboard, events: orgMyEvents, create: orgCreateEvent, attendees: orgAttendees,
-    analytics: orgAnalytics, notifications: notificationsPage, map: renderMapPage,
-    profile: orgProfile, settings: orgSettings,
-  },
-  admin: {
-    home: adminDashboard, organizations: adminOrganizations, events: adminEventApprovals,
-    users: adminUsers, reports: adminReports, notifications: notificationsPage, map: renderMapPage,
-    profile: adminProfile, settings: adminSettings,
-  },
-};
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', renderLogin);
-} else {
-  renderLogin();
-}
+  
