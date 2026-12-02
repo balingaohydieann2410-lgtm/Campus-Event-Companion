@@ -42,7 +42,7 @@ function to12Hour(value) {
 }
 
 
-const accounts = [
+const DEMO_ACCOUNTS = [
   {
     role: 'student',
     email: `balingao.406812${EMAIL_DOMAIN}`,
@@ -119,7 +119,7 @@ const locations = [
   { name: 'Entrance',        building: 'Main gate',  keyword: 'Entrance',       place: 'Entrance', bookable: false },
 ];
 
-const events = [
+const SEED_EVENTS = [
   { id: 1, title: 'Student Council General Assembly', category: 'Social', date: isoDate(3), time: '9:00 AM',
     venue: 'Convention Hall', orgId: 'ORG-CSG', capacity: 500, status: 'Live',
     description: 'Council plans, budget report and an open forum with students.' },
@@ -171,7 +171,7 @@ function seedRegistration(eventId, name, emailName, status) {
   return { eventId, name, email: emailName + EMAIL_DOMAIN, status, ticket: '' };
 }
 
-const registrations = [
+const SEED_REGISTRATIONS = [
   seedRegistration(2, 'Cheska Fuentes', 'fuentes.401234', 'Checked in'),
   seedRegistration(2, 'Mark Jameson Molito', 'molito.402345', 'Pending'),
   seedRegistration(2, 'Joaquin Matthew Cera', 'cera.403456', 'Checked in'),
@@ -183,11 +183,11 @@ const registrations = [
   seedRegistration(14, 'Effeny Mae Capalaran', 'capalaran.402345', 'Checked in'),
   seedRegistration(14, 'Genesis Delos Reyes', 'delosreyes.404567', 'Pending'),
 ];
-registrations.forEach((registration, index) => {
+SEED_REGISTRATIONS.forEach((registration, index) => {
   registration.ticket = 'CEC-2611-' + String(index + 1).padStart(4, '0');
 });
 
-const organizations = [
+const SEED_ORGS = [
   { name: 'CSG', orgId: 'ORG-CSG', course: 'Student Council', members: 120, status: 'Approved',
     description: 'Central Student Government: the voice of all students.' },
   { name: 'ALPHA', orgId: 'ORG-ALPHA', course: 'BS in Information Technology', members: 64, status: 'Approved',
@@ -220,19 +220,10 @@ const organizations = [
     description: 'Organizes campus esports leagues and watch parties.' },
 ];
 
-const userDirectory = [
-  { name: 'Hyds Balingao', email: `balingao.406812${EMAIL_DOMAIN}`, role: 'Student', status: 'Active' },
-  { name: 'Cheska Fuentes', email: `fuentes.401234${EMAIL_DOMAIN}`, role: 'Student', status: 'Active' },
-  { name: 'Mark Jameson Molito', email: `molito.409012${EMAIL_DOMAIN}`, role: 'Student', status: 'Offline' },
-  ...organizations.filter((org) => org.status === 'Approved').map((org) => ({
-    name: org.name,
-    email: (org.orgId === 'ORG-ALPHA' ? 'org' : org.name.toLowerCase().replace(/[^a-z0-9]/g, '')) + EMAIL_DOMAIN,
-    role: 'Organization',
-    status: org.orgId === 'ORG-ALPHA' ? 'Active' : 'Offline',
-  })),
-];
-
-let notificationCounter = 100;
+const events = [];
+const registrations = [];
+const organizations = [];
+const userDirectory = [];
 
 const state = {
   user: null,
@@ -247,18 +238,10 @@ const state = {
   editingEventId: 0,
   selectedLocation: '',
   calendarOffset: 0,
-  ticketCounter: 100,
   tabs: {},
   open: {},
   theme: 'system',
-  notifications: [
-    { id: 1, to: 'student', text: 'Welcome to Campus Event Companion.', time: timestamp(), read: false, link: { page: 'home' } },
-    { id: 2, to: 'student', text: 'Schedule update: Intramurals kick-off time confirmed.', time: timestamp(), read: false,
-      link: { page: 'explore', ref: 'event-8', patch: { query: '', category: 'All', orgFilter: 'All' } } },
-    { id: 3, to: 'ORG-ALPHA', text: 'Welcome! Submit your events for review and track them in My Events.', time: timestamp(), read: false, link: { page: 'events' } },
-    { id: 4, to: 'admin', text: 'New event for approval: CPE Robotics Workshop (ACES).', time: timestamp(), read: false, link: { page: 'events', ref: 'event-3' } },
-    { id: 5, to: 'admin', text: 'New event for approval: Mental Health Awareness Talk (SEEKOLOHIYA).', time: timestamp(), read: false, link: { page: 'events', ref: 'event-13' } },
-  ],
+  notifications: [],
   settings: {
     emailNotifications: true,
     registrationConfirmations: true, eventReminders: true, eventChanges: true,
@@ -268,6 +251,321 @@ const state = {
     newSubmissions: true, newOrgSignups: true, dailySummary: false,
   },
 };
+
+const DEFAULT_SETTINGS = { ...state.settings };
+
+let backend = null;
+let demoMode = false;
+let authBusy = false;
+let bootDone = false;
+let sessionShown = false;
+let renderPending = false;
+let unsubscribers = [];
+let loaded = {};
+
+const regId = (eventId, email) => `${eventId}_${email}`;
+
+function createLocalBackend() {
+  const store = {};
+  const listeners = {};
+  const authUsers = new Map();
+  const authCallbacks = [];
+  let current = null;
+  let uidCounter = 0;
+  const timers = {};
+
+  const collection = (name) => (store[name] = store[name] || new Map());
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+  const fail = (code) => Object.assign(new Error(code), { code });
+  const person = () => (current ? { uid: current.uid, email: current.email } : null);
+  const fireAuth = () => authCallbacks.forEach((callback) => callback(person()));
+
+  function emit(name) {
+    clearTimeout(timers[name]);
+    timers[name] = setTimeout(() => {
+      const docs = [...collection(name)].map(([id, data]) => ({ id, ...clone(data) }));
+      (listeners[name] || []).forEach((callback) => callback(docs));
+    }, 0);
+  }
+
+  return {
+    name: 'local',
+    onAuth(callback) {
+      authCallbacks.push(callback);
+      setTimeout(() => callback(person()), 0);
+    },
+    async signIn(email, password) {
+      const found = authUsers.get(email);
+      if (!found || found.password !== password) throw fail('auth/invalid-credential');
+      current = found;
+      fireAuth();
+      return person();
+    },
+    async signUp(email, password) {
+      if (authUsers.has(email)) throw fail('auth/email-already-in-use');
+      current = { uid: 'local-' + (++uidCounter), email, password };
+      authUsers.set(email, current);
+      fireAuth();
+      return person();
+    },
+    async signOut() {
+      current = null;
+      fireAuth();
+    },
+    async deleteUser() {
+      if (current) authUsers.delete(current.email);
+      current = null;
+      fireAuth();
+    },
+    async changePassword(oldPassword, newPassword) {
+      if (!current || current.password !== oldPassword) throw fail('auth/invalid-credential');
+      current.password = newPassword;
+    },
+    async get(name, id) {
+      const data = collection(name).get(id);
+      return data ? { id, ...clone(data) } : null;
+    },
+    async set(name, id, data) {
+      collection(name).set(id, clone(data));
+      emit(name);
+    },
+    async update(name, id, patch) {
+      const data = collection(name).get(id);
+      if (!data) throw fail('not-found');
+      Object.assign(data, clone(patch));
+      emit(name);
+    },
+    async remove(name, id) {
+      collection(name).delete(id);
+      emit(name);
+    },
+    async batch(operations) {
+      operations.forEach(({ collection: name, id, data }) => {
+        collection(name).set(id, clone(data));
+        emit(name);
+      });
+    },
+    listen(name, callback) {
+      listeners[name] = listeners[name] || [];
+      listeners[name].push(callback);
+      emit(name);
+      return () => { listeners[name] = listeners[name].filter((item) => item !== callback); };
+    },
+  };
+}
+
+function friendlyError(error) {
+  const code = (error && error.code) || '';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(code)) return 'Wrong email or password.';
+  if (/email-already-in-use/.test(code)) return 'That email already has an account.';
+  if (/too-many-requests/.test(code)) return 'Too many attempts. Please wait a moment and try again.';
+  if (/network/.test(code)) return 'No internet connection. Check your connection and try again.';
+  if (/operation-not-allowed/.test(code)) return 'Email/Password sign-in is not turned on in Firebase.';
+  if (/permission-denied/.test(code)) return 'Firebase blocked this action. Check the Firestore rules.';
+  if (/weak-password/.test(code)) return 'That password is too weak.';
+  return (error && error.message) || 'Something went wrong.';
+}
+
+function reportError(error) {
+  console.error(error);
+  toast('Could not save: ' + friendlyError(error));
+}
+
+const persist = (promise) => Promise.resolve(promise).catch(reportError);
+
+function renderLoading(text) {
+  $('#app').innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>${text}</p></div>`;
+}
+
+function seedOperations() {
+  const demoStudent = DEMO_ACCOUNTS[0].email;
+  const operations = [];
+  SEED_ORGS.forEach((org, index) => operations.push({ collection: 'organizations', id: org.orgId, data: { ...org, order: index } }));
+  SEED_EVENTS.forEach((event) => operations.push({ collection: 'events', id: String(event.id), data: event }));
+  SEED_REGISTRATIONS.forEach((item, index) => {
+    const id = regId(item.eventId, item.email);
+    operations.push({ collection: 'registrations', id, data: { ...item, id, ts: index } });
+  });
+
+  const note = (index, to, text, link) => ({
+    collection: 'notifications', id: 'seed-' + index,
+    data: { id: 'seed-' + index, to, text, time: timestamp(), ts: index, read: false, link },
+  });
+  operations.push(
+    note(1, demoStudent, 'Welcome to Campus Event Companion.', { page: 'home' }),
+    note(2, demoStudent, 'Schedule update: Intramurals kick-off time confirmed.',
+      { page: 'explore', ref: 'event-8', patch: { query: '', category: 'All', orgFilter: 'All' } }),
+    note(3, 'ORG-ALPHA', 'Welcome! Submit your events for review and track them in My Events.', { page: 'events' }),
+    note(4, 'admin', 'New event for approval: CPE Robotics Workshop (ACES).', { page: 'events', ref: 'event-3' }),
+    note(5, 'admin', 'New event for approval: Mental Health Awareness Talk (SEEKOLOHIYA).', { page: 'events', ref: 'event-13' }),
+  );
+
+  const people = [
+    { name: 'Cheska Fuentes', email: `fuentes.401234${EMAIL_DOMAIN}`, role: 'student' },
+    { name: 'Mark Jameson Molito', email: `molito.409012${EMAIL_DOMAIN}`, role: 'student' },
+    ...SEED_ORGS.filter((org) => org.status === 'Approved' && org.orgId !== 'ORG-ALPHA').map((org) => ({
+      name: org.name, email: org.name.toLowerCase().replace(/[^a-z0-9]/g, '') + EMAIL_DOMAIN, role: 'org', accessKey: org.orgId,
+    })),
+  ];
+  people.forEach((person, index) => operations.push({
+    collection: 'users', id: 'seed-' + index, data: { ...person, status: 'Offline', seed: true },
+  }));
+
+  operations.push({ collection: 'meta', id: 'seed', data: { at: Date.now() } });
+  return operations;
+}
+
+async function seedIfNeeded() {
+  try {
+    if (await backend.get('meta', 'seed')) return;
+    await backend.batch(seedOperations());
+  } catch (error) {
+    console.error('Seeding skipped', error);
+  }
+}
+
+const activeCollections = () =>
+  state.user && state.user.role === 'admin'
+    ? ['events', 'organizations', 'registrations', 'notifications', 'users']
+    : ['events', 'organizations', 'registrations', 'notifications'];
+
+function replaceAll(target, items) {
+  target.splice(0, target.length, ...items);
+}
+
+function onCollection(name, docs) {
+  if (name === 'events') {
+    replaceAll(events, docs.map((doc) => ({ ...doc, id: Number(doc.id) })).sort((a, b) => a.id - b.id));
+  } else if (name === 'organizations') {
+    replaceAll(organizations, docs.sort((a, b) => (a.order || 0) - (b.order || 0)));
+  } else if (name === 'registrations') {
+    replaceAll(registrations, docs.sort((a, b) => (a.ts || 0) - (b.ts || 0)));
+  } else if (name === 'notifications') {
+    replaceAll(state.notifications, docs.sort((a, b) => (b.ts || 0) - (a.ts || 0)));
+  } else if (name === 'users') {
+    replaceAll(userDirectory, docs.filter((doc) => doc.role !== 'admin').map((doc) => ({
+      name: doc.name, email: doc.email, role: doc.role === 'org' ? 'Organization' : 'Student', status: doc.status || 'Offline',
+    })));
+  }
+  loaded[name] = true;
+  if (!state.user) return;
+  if (!sessionShown && activeCollections().every((item) => loaded[item])) {
+    sessionShown = true;
+    render();
+  } else {
+    softRender();
+  }
+}
+
+function softRender() {
+  if (!state.user || !sessionShown) return;
+  const active = document.activeElement;
+  const typing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+  if (typing || document.querySelector('.overlay') || state.page === 'map' || state.page === 'create') {
+    renderPending = true;
+    return;
+  }
+  renderPending = false;
+  render();
+}
+
+function attachListeners() {
+  activeCollections().forEach((name) => {
+    unsubscribers.push(backend.listen(name, (docs) => onCollection(name, docs), reportError));
+  });
+}
+
+function stopSession() {
+  unsubscribers.forEach((stop) => stop());
+  unsubscribers = [];
+  loaded = {};
+  sessionShown = false;
+  renderPending = false;
+  [events, registrations, organizations, userDirectory, state.notifications].forEach((list) => list.splice(0, list.length));
+}
+
+async function accessProblem(profile) {
+  if (profile.role !== 'org') return '';
+  const application = await backend.get('organizations', profile.accessKey);
+  if (application && application.status !== 'Approved') {
+    return application.status === 'Pending'
+      ? 'Your organization is waiting for admin approval.'
+      : 'Your organization was not approved.';
+  }
+  return '';
+}
+
+async function startSession(authUser, profile) {
+  state.user = { ...profile, uid: authUser.uid, email: authUser.email };
+  state.settings = { ...DEFAULT_SETTINGS, ...(profile.settings || {}) };
+  state.page = 'home';
+  state.open = {};
+  state.tabs = {};
+  renderLoading('Loading campus events…');
+  await seedIfNeeded();
+  attachListeners();
+  persist(backend.update('users', authUser.uid, { status: 'Active' }));
+}
+
+async function handleAuthChange(authUser) {
+  if (authBusy) return;
+  if (!authUser) {
+    if (state.user) {
+      stopSession();
+      state.user = null;
+      renderLogin();
+    } else if (!bootDone) {
+      renderLogin();
+    }
+    bootDone = true;
+    return;
+  }
+  bootDone = true;
+  if (state.user) return;
+
+  authBusy = true;
+  try {
+    const profile = await backend.get('users', authUser.uid);
+    if (!profile || (await accessProblem(profile))) {
+      await backend.signOut();
+      renderLogin();
+      return;
+    }
+    await startSession(authUser, profile);
+  } catch (error) {
+    console.error(error);
+    renderLogin();
+  } finally {
+    authBusy = false;
+  }
+}
+
+function waitForFirebase() {
+  if (window.FB) return Promise.resolve(window.FB);
+  if (!window.FB_PENDING || window.FB_ERROR) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const done = () => resolve(window.FB || null);
+    window.addEventListener('fb-ready', done, { once: true });
+    window.addEventListener('fb-failed', done, { once: true });
+    setTimeout(done, 10000);
+  });
+}
+
+async function boot() {
+  renderLoading('Connecting…');
+  const firebase = await waitForFirebase();
+  demoMode = !firebase;
+  backend = firebase || createLocalBackend();
+  backend.onAuth(handleAuthChange);
+}
+
+function newTicket() {
+  let ticket;
+  do {
+    ticket = 'CEC-2611-' + (10000 + Math.floor(Math.random() * 90000));
+  } while (registrations.some((item) => item.ticket === ticket));
+  return ticket;
+}
 
 const NAV = {
   student: [
@@ -333,7 +631,12 @@ function to24Hour(text) {
 
 function notify(to, text, setting, link) {
   if (setting && state.settings[setting] === false) return;
-  state.notifications.unshift({ id: ++notificationCounter, to, text, time: timestamp(), read: false, link: link || null });
+  const item = {
+    id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    to, text, time: timestamp(), ts: Date.now(), read: false, link: link || null,
+  };
+  state.notifications.unshift(item);
+  persist(backend.set('notifications', item.id, item));
 }
 
 function focusRef(ref) {
@@ -372,11 +675,13 @@ const unreadCount = () => myNotifications().filter((item) => !item.read).length;
 function notificationsPage() {
   const list = myNotifications();
   const cards = list.map((item) => `
-    <div class="card notification ${item.read ? '' : 'unread'} ${item.link ? 'clickable' : ''}" ${item.link ? `onclick="openNotification(${item.id})" role="button" tabindex="0" onkeydown="if(event.key==='Enter')openNotification(${item.id})"` : ''}>
+    <div class="card notification ${item.read ? '' : 'unread'} ${item.link ? 'clickable' : ''}" ${item.link ? `onclick="openNotification('${item.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')openNotification('${item.id}')"` : ''}>
       <div><p class="note-text">${item.text}</p><p class="text-small">${item.time}</p></div>
       <div class="row nowrap">${item.read ? '' : badge('New', 'info')}${item.link ? '<span class="view-hint">View ›</span>' : ''}</div>
     </div>`).join('');
-  list.forEach((item) => { item.read = true; });
+  const unread = list.filter((item) => !item.read);
+  unread.forEach((item) => { item.read = true; });
+  if (unread.length) persist(Promise.all(unread.map((item) => backend.update('notifications', item.id, { read: true }))));
   return cards || '<p>You’re all caught up. Nothing new right now.</p>';
 }
 
@@ -510,6 +815,7 @@ function closeModal() {
   qrScanner = null;
   if (scanner) scanner.stop().then(() => scanner.clear()).catch(() => {});
   $('#modal-root').innerHTML = '';
+  if (renderPending) softRender();
 }
 
 function drawQr(elementId, text) {
@@ -614,7 +920,7 @@ function renderLogin() {
     `<button type="button" class="${role === state.authTab ? 'on' : ''}" onclick="switchAuthTab('${role}')">` +
     `${role[0].toUpperCase() + role.slice(1)}</button>`
   ).join('');
-  const demoLinks = accounts.slice(0, 3)
+  const demoLinks = DEMO_ACCOUNTS
     .map((account, index) => `<a onclick="fillDemoAccount(${index})">${account.role}</a>`)
     .join(' · ');
 
@@ -629,6 +935,7 @@ function renderLogin() {
 
       <form class="auth-form" onsubmit="handleLogin(event)">
         <h2>Log in</h2>
+        ${demoMode ? '<div class="notice">Offline demo mode: Firebase is not connected, so nothing is saved after a refresh.</div>' : ''}
         <div class="tabs">${tabs}</div>
 
         <label for="login-email">Email</label>
@@ -662,7 +969,7 @@ function showAuth(mode) {
 }
 
 function fillDemoAccount(index) {
-  const account = accounts[index];
+  const account = DEMO_ACCOUNTS[index];
   state.authTab = account.role;
   renderLogin();
   $('#login-email').value = account.email;
@@ -670,39 +977,68 @@ function fillDemoAccount(index) {
   if (account.accessKey) $('#login-key').value = account.accessKey;
 }
 
-function handleLogin(event) {
+function demoProfile(account) {
+  const { password, ...profile } = account;
+  return { ...profile, status: 'Active' };
+}
+
+async function handleLogin(event) {
   event.preventDefault();
   const email = $('#login-email').value.trim().toLowerCase();
   const password = $('#login-password').value;
   const key = ($('#login-key') || { value: '' }).value.trim();
-  const showError = (message) => { $('#form-error').textContent = message; };
+  const showError = (message) => { const box = $('#form-error'); if (box) box.textContent = message; };
+  const button = $('form.auth-form button.btn');
 
-  const account = accounts.find((item) => item.email === email);
-  if (!account || account.password !== password) return showError('Wrong email or password.');
+  if (!email || !password) return showError('Enter your email and password.');
+  if (button) button.disabled = true;
+  showError('');
+  authBusy = true;
 
-  if (account.role !== state.authTab) {
-    return showError(`This account doesn’t belong to the ${state.authTab} portal. Choose ${account.role} above.`);
-  }
-  if (account.accessKey && account.accessKey !== key) {
-    return showError(`Wrong ${account.role === 'org' ? 'Organization ID' : 'admin access key'}.`);
-  }
-  if (account.role === 'org') {
-    const application = organizations.find((org) => org.orgId === account.accessKey);
-    if (application && application.status !== 'Approved') {
-      return showError(application.status === 'Pending'
-        ? 'Your organization is waiting for admin approval.'
-        : 'Your organization was not approved.');
+  try {
+    let authUser;
+    try {
+      authUser = await backend.signIn(email, password);
+    } catch (error) {
+      const demo = DEMO_ACCOUNTS.find((item) => item.email === email && item.password === password);
+      if (!demo || !/invalid-credential|user-not-found|invalid-login/.test(error.code || '')) throw error;
+      authUser = await backend.signUp(email, password);
+      await backend.set('users', authUser.uid, demoProfile(demo));
     }
-  }
 
-  state.user = account;
-  state.page = 'home';
-  render();
+    const profile = await backend.get('users', authUser.uid);
+    let problem = '';
+    if (!profile) problem = 'This account has no profile. Please create a new account.';
+    else if (profile.role !== state.authTab) problem = `This account doesn’t belong to the ${state.authTab} portal. Choose ${profile.role} above.`;
+    else if (profile.accessKey && profile.accessKey !== key) problem = `Wrong ${profile.role === 'org' ? 'Organization ID' : 'admin access key'}.`;
+    else problem = await accessProblem(profile);
+
+    if (problem) {
+      await backend.signOut();
+      showError(problem);
+      return;
+    }
+    await startSession(authUser, profile);
+  } catch (error) {
+    showError(friendlyError(error));
+  } finally {
+    authBusy = false;
+    const again = $('form.auth-form button.btn');
+    if (again) again.disabled = false;
+  }
 }
 
-function logout() {
+async function logout() {
+  const uid = state.user && state.user.uid;
+  stopSession();
   state.user = null;
   renderLogin();
+  try {
+    if (uid) await backend.update('users', uid, { status: 'Offline' });
+  } catch (error) {
+    console.error(error);
+  }
+  if (!state.user) await backend.signOut();
 }
 
 
@@ -771,10 +1107,10 @@ function renderSignup() {
     </div>`;
 }
 
-function handleSignup(event) {
+async function handleSignup(event) {
   event.preventDefault();
   const values = SIGNUP_FIELDS[state.authTab].map((field, index) => $('#signup-' + index).value.trim());
-  const showError = (message) => { $('#form-error').textContent = message; };
+  const showError = (message) => { const box = $('#form-error'); if (box) box.textContent = message; };
   const isOrg = state.authTab === 'org';
   const password = values[values.length - 2];
   const confirmation = values[values.length - 1];
@@ -783,53 +1119,89 @@ function handleSignup(event) {
   if (password.length < 8) return showError('Password needs at least 8 characters.');
   if (password !== confirmation) return showError('Passwords don’t match.');
 
-  let account;
+  let email;
+  let profile;
+  let organization = null;
 
   if (isOrg) {
     const [name, orgId, course, description, members] = values;
-    const email = name.toLowerCase().replace(/[^a-z0-9]/g, '') + EMAIL_DOMAIN;
+    email = name.toLowerCase().replace(/[^a-z0-9]/g, '') + EMAIL_DOMAIN;
     if (!(Number(members) > 0)) return showError('Enter how many members you have.');
-    if (organizations.some((org) => org.orgId === orgId || org.name.toLowerCase() === name.toLowerCase())) {
-      return showError('That organization name or ID is already used.');
-    }
-    account = {
-      role: 'org', email, password, accessKey: orgId, course,
-      name: escapeHtml(name), members: Number(members), description: escapeHtml(description),
+    profile = {
+      role: 'org', accessKey: orgId, course, name: escapeHtml(name),
+      members: Number(members), description: escapeHtml(description),
     };
-    organizations.push({
-      name: account.name, orgId, course, members: account.members, status: 'Pending', description: account.description,
-    });
-    userDirectory.push({ name: account.name, email, role: 'Organization', status: 'Offline' });
-    notify('admin', `New organization registered: ${account.name} (${course}).`, 'newOrgSignups', { page: 'organizations', ref: 'org-' + orgId });
+    organization = {
+      name: profile.name, orgId, course, members: profile.members, status: 'Pending',
+      description: profile.description, order: Date.now(),
+    };
   } else {
     const [name, studentId, course, rawEmail] = values;
-    const email = rawEmail.toLowerCase();
+    email = rawEmail.toLowerCase();
     if (!email.endsWith(EMAIL_DOMAIN)) return showError(`Use your school email ending in ${EMAIL_DOMAIN}.`);
-    if (accounts.some((a) => a.email === email)) return showError('That email already has an account.');
-    account = {
-      role: 'student', email, password,
-      name: escapeHtml(name), studentId: escapeHtml(studentId), course: escapeHtml(course),
-    };
-    userDirectory.push({ name: account.name, email, role: 'Student', status: 'Offline' });
+    profile = { role: 'student', name: escapeHtml(name), studentId: escapeHtml(studentId), course: escapeHtml(course) };
+  }
+  profile.email = email;
+  profile.status = 'Offline';
+
+  const button = $('form.auth-form button.btn');
+  if (button) button.disabled = true;
+  showError('');
+  authBusy = true;
+  let created = null;
+
+  try {
+    try {
+      created = await backend.signUp(email, password);
+    } catch (error) {
+      if (/email-already-in-use/.test(error.code || '')) {
+        return showError(isOrg ? 'That organization name is already used.' : 'That email already has an account.');
+      }
+      throw error;
+    }
+
+    if (isOrg && (await backend.get('organizations', organization.orgId))) {
+      await backend.deleteUser();
+      created = null;
+      return showError('That organization ID is already used.');
+    }
+
+    await backend.set('users', created.uid, profile);
+    if (isOrg) {
+      await backend.set('organizations', organization.orgId, organization);
+      notify('admin', `New organization registered: ${profile.name} (${profile.course}).`, 'newOrgSignups',
+        { page: 'organizations', ref: 'org-' + organization.orgId });
+    } else {
+      notify(email, 'Welcome to Campus Event Companion.', null, { page: 'home' });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await backend.signOut();
+    created = null;
+  } catch (error) {
+    if (created) { try { await backend.signOut(); } catch (ignored) { /* nothing to undo */ } }
+    return showError(friendlyError(error));
+  } finally {
+    authBusy = false;
+    const again = $('form.auth-form button.btn');
+    if (again) again.disabled = false;
   }
 
-  accounts.push(account);
+  state.notifications.splice(0, state.notifications.length);
   state.authMode = 'login';
   renderLogin();
-  $('#login-email').value = account.email;
+  $('#login-email').value = email;
 
   if (isOrg) {
-    $('#login-key').value = account.accessKey;
+    $('#login-key').value = profile.accessKey;
     openModal(`
       <h2>Account created</h2>
-      <p>Your login email is <b>${account.email}</b>.</p>
+      <p>Your login email is <b>${email}</b>.</p>
       <p class="mt-sm">An admin needs to approve your organization before you can log in.</p>
       <div class="mt-md"><button class="btn" onclick="closeModal()">OK</button></div>`);
   } else {
     toast('Account created. Log in with your new password.');
   }
 }
-
 
 function navigate(role, page) {
   if (!state.user) return renderLogin();
@@ -1080,11 +1452,14 @@ function openRegistration(eventId) {
 
 function confirmRegistration(eventId) {
   const event = findEvent(eventId);
-  const ticket = 'CEC-2611-' + (++state.ticketCounter);
+  const ticket = newTicket();
 
-  registrations.push({
-    eventId, name: state.user.name, email: state.user.email, status: 'Pending', ticket,
-  });
+  const registration = {
+    id: regId(eventId, state.user.email), eventId, name: state.user.name, email: state.user.email,
+    status: 'Pending', ticket, ts: Date.now(),
+  };
+  registrations.push(registration);
+  persist(backend.set('registrations', registration.id, registration));
   notify(state.user.email, `Your registration for ${event.title} is confirmed.`, 'registrationConfirmations', { page: 'my', ref: 'event-' + eventId });
   notify(event.orgId, `${state.user.name} registered for ${event.title}.`, 'newRegistrations', { page: 'attendees', patch: { attendeeEventId: eventId } });
 
@@ -1121,7 +1496,10 @@ function cancelRegistration(eventId) {
   const index = registrations.findIndex(
     (r) => r.eventId === eventId && r.email === state.user.email
   );
-  if (index >= 0) registrations.splice(index, 1);
+  if (index >= 0) {
+    const [removed] = registrations.splice(index, 1);
+    persist(backend.remove('registrations', removed.id));
+  }
   toast('Registration cancelled');
   render();
 }
@@ -1203,6 +1581,7 @@ function cancelEvent(eventId) {
 function confirmCancelEvent(eventId) {
   const event = findEvent(eventId);
   event.cancelled = true;
+  persist(backend.update('events', String(event.id), { cancelled: true }));
   registrations
     .filter((registration) => registration.eventId === eventId)
     .forEach((registration) => {
@@ -1230,12 +1609,17 @@ function uploadEventImage(input) {
   reader.onload = () => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, 1000 / img.width);
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      eventImageDraft.data = canvas.toDataURL('image/jpeg', 0.8);
+      const shrink = (maxWidth, quality) => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', quality);
+      };
+      let data = shrink(1000, 0.8);
+      if (data.length > 600000) data = shrink(720, 0.7);
+      eventImageDraft.data = data;
       refreshImagePreview();
     };
     img.onerror = () => toast('Could not read that image');
@@ -1323,10 +1707,13 @@ function submitEvent() {
   const existing = findEvent(state.editingEventId);
   if (existing) {
     Object.assign(existing, details, { status: 'Pending review', revision: false });
+    persist(backend.update('events', String(existing.id), { ...details, status: 'Pending review', revision: false }));
     notify('admin', `Revised event sent back for review: ${existing.title} (${state.user.name}).`, 'newSubmissions', { page: 'events', ref: 'event-' + existing.id });
   } else {
     const newId = Date.now();
-    events.push({ id: newId, ...details, orgId: state.user.accessKey, status: 'Pending review', revision: false });
+    const created = { id: newId, ...details, orgId: state.user.accessKey, status: 'Pending review', revision: false };
+    events.push(created);
+    persist(backend.set('events', String(newId), created));
     notify('admin', `New event for approval: ${details.title} (${state.user.name}).`, 'newSubmissions', { page: 'events', ref: 'event-' + newId });
   }
 
@@ -1361,7 +1748,7 @@ function orgAttendees() {
     const slider = `
       <label class="switch">
         <input type="checkbox" ${checkedIn ? 'checked' : ''} ${archived ? 'disabled' : ''}
-               onchange="toggleCheckIn(${index})">
+               onchange="toggleCheckIn('${registration.id}')">
         <span></span>
       </label>${label}`;
     return [registration.name, registration.email, slider];
@@ -1383,9 +1770,11 @@ function selectAttendeeEvent(select) {
   render();
 }
 
-function toggleCheckIn(registrationIndex) {
-  const registration = registrations[registrationIndex];
+function toggleCheckIn(registrationId) {
+  const registration = registrations.find((item) => item.id === registrationId);
+  if (!registration) return;
   registration.status = registration.status === 'Pending' ? 'Checked in' : 'Pending';
+  persist(backend.update('registrations', registration.id, { status: registration.status }));
   render();
 }
 
@@ -1453,6 +1842,7 @@ function checkInByTicket(code) {
     return false;
   }
   registration.status = 'Checked in';
+  persist(backend.update('registrations', registration.id, { status: 'Checked in' }));
   state.attendeeEventId = registration.eventId;
   state.tabs.attendees = 'active';
   closeModal();
@@ -1550,8 +1940,8 @@ function adminOrganizations() {
       <p class="mt-sm">${badge('Course: ' + org.course, 'info')} Org ID ${org.orgId} · ${org.members} members</p>
       ${isPending ? `
         <div class="row mt-sm">
-          <button class="btn success" onclick="event.stopPropagation(); setOrganizationStatus(${index}, 'Approved')">Approve</button>
-          <button class="btn danger" onclick="event.stopPropagation(); setOrganizationStatus(${index}, 'Rejected')">Reject</button>
+          <button class="btn success" onclick="event.stopPropagation(); setOrganizationStatus('${org.orgId}', 'Approved')">Approve</button>
+          <button class="btn danger" onclick="event.stopPropagation(); setOrganizationStatus('${org.orgId}', 'Rejected')">Reject</button>
         </div>` : ''}`;
 
     const details = [
@@ -1580,9 +1970,12 @@ function adminOrganizations() {
   }).join('');
 }
 
-function setOrganizationStatus(index, status) {
-  organizations[index].status = status;
-  toast(`${organizations[index].name} ${status.toLowerCase()}`);
+function setOrganizationStatus(orgId, status) {
+  const org = organizations.find((item) => item.orgId === orgId);
+  if (!org) return;
+  org.status = status;
+  persist(backend.update('organizations', orgId, { status }));
+  toast(`${org.name} ${status.toLowerCase()}`);
   render();
 }
 
@@ -1643,6 +2036,7 @@ function setEventStatus(eventId, status) {
   const event = findEvent(eventId);
   event.status = status;
   event.revision = status === 'Pending review';
+  persist(backend.update('events', String(event.id), { status, revision: event.revision }));
 
   const messages = {
     'Live': `Good news! “${event.title}” was approved and is now live.`,
@@ -1745,7 +2139,8 @@ function profilePage(roleLabel, details) {
 }
 
 function removePhoto() {
-  delete state.user.photo;
+  state.user.photo = '';
+  persist(backend.update('users', state.user.uid, { photo: '' }));
   toast('Profile picture removed');
   render();
 }
@@ -1779,7 +2174,7 @@ function appearanceSection() {
 }
 
 function securitySection() {
-  const dots = '•'.repeat(Math.min(Math.max(state.user.password.length, 8), 16));
+  const dots = '••••••••••';
   const head = '<h3>Security</h3><p>Your password and sign-in protection.</p>';
 
   const passwordRow = `
@@ -1826,6 +2221,7 @@ function setTheme(theme) {
 
 function toggleSetting(key) {
   state.settings[key] = !state.settings[key];
+  persist(backend.update('users', state.user.uid, { settings: state.settings }));
   toast(state.settings[key] ? 'Turned on' : 'Turned off');
 }
 
@@ -1846,6 +2242,7 @@ function uploadPhoto(input) {
         image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size
       );
       state.user.photo = canvas.toDataURL('image/jpeg', 0.85);
+      persist(backend.update('users', state.user.uid, { photo: state.user.photo }));
       toast('Profile picture updated');
       render();
     };
@@ -1855,16 +2252,20 @@ function uploadPhoto(input) {
   reader.readAsDataURL(file);
 }
 
-function changePassword() {
+async function changePassword() {
   const oldPassword = $('#password-old').value;
   const newPassword = $('#password-new').value;
   const confirmation = $('#password-confirm').value;
 
-  if (oldPassword !== state.user.password) return toast('Current password is wrong');
+  if (!oldPassword) return toast('Enter your current password');
   if (newPassword.length < 8) return toast('Use at least 8 characters for the new password');
   if (newPassword !== confirmation) return toast('New passwords don’t match');
 
-  state.user.password = newPassword;
+  try {
+    await backend.changePassword(oldPassword, newPassword);
+  } catch (error) {
+    return toast(/invalid-credential|wrong-password/.test(error.code || '') ? 'Current password is wrong' : friendlyError(error));
+  }
   state.open['change-password'] = false;
   toast('Password changed');
   render();
@@ -2543,7 +2944,7 @@ const pages = {
 };
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', renderLogin);
+  document.addEventListener('DOMContentLoaded', boot);
 } else {
-  renderLogin();
+  boot();
 }
