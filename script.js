@@ -242,6 +242,7 @@ const state = {
   query: '',
   category: 'All',
   orgFilter: 'All',
+  reportOrg: 'All',
   attendeeEventId: 0,
   editingEventId: 0,
   selectedLocation: '',
@@ -350,7 +351,11 @@ function openNotification(id) {
   const { page, ref, patch } = item.link;
   if (patch) Object.assign(state, patch);
   if (page === 'attendees') state.tabs.attendees = 'active';
-  if (ref && (ref.startsWith('org-') || (ref.startsWith('event-') && state.user.role === 'admin'))) state.open[ref] = true;
+  if (ref && ref.startsWith('org-')) state.open[ref] = true;
+  if (ref && ref.startsWith('event-')) {
+    if (state.user.role === 'admin') state.open[ref] = true;
+    else state.open['ev-' + ref.slice(6)] = true;
+  }
   navigate(state.user.role, page);
   setTimeout(() => focusRef(ref), 60);
 }
@@ -412,22 +417,38 @@ function dateBox(isoDateString) {
   return `<div class="date-box"><b>${Number(day)}</b>${MONTHS[Number(month)]}</div>`;
 }
 
-function eventRow(event, actionHtml = '') {
+function eventDetails(event) {
   const org = orgOf(event);
+  const [venue, ...roomParts] = event.venue.split(', ');
+  const cells = [
+    ['Organization', org.name], ['Course', org.course || 'None'], ['Category', event.category],
+    ['Date', event.date], ['Time', event.time], ['Venue', venue],
+    ['Room', roomParts.join(', ') || 'None'],
+    ['Registered', `${registrationCount(event.id)} / ${event.capacity}`],
+  ].map(([label, value]) => `<div class="detail"><p class="text-small">${label}</p><b>${value}</b></div>`).join('');
   return `
-    <div class="card event-card" data-ref="event-${event.id}">
-      ${event.image ? `<img class="event-cover" alt="" src="${event.image}">` : ''}
-      <div class="event-row">
+    ${event.image ? `<img class="event-cover full" alt="Event cover" src="${event.image}">` : ''}
+    <h3>About</h3>
+    <p>${event.description || 'No description.'}</p>
+    <div class="grid details-grid">${cells}</div>
+    <p><a class="link" onclick="showEventOnMap(${event.id})">View on map</a></p>`;
+}
+
+function eventRow(event, actionHtml = '', options = {}) {
+  const org = orgOf(event);
+  const orgLine = options.hideOrg ? '' : `
+        <p class="org-line">${badge(org.name, 'info')}${org.course ? ` <span class="text-small">${org.course}</span>` : ''}</p>`;
+  const head = `
+    <div class="event-row">
       ${dateBox(event.date)}
       <div>
         <h3>${event.title}</h3>
-        <p>${event.time} · ${event.venue} ·
-          <a class="link" onclick="showEventOnMap(${event.id})">View on map</a></p>
-        <p class="org-line">${badge(org.name, 'info')}${org.course ? ` <span class="text-small">${org.course}</span>` : ''}</p>
+        <p>${event.time} · ${event.venue}</p>${orgLine}
       </div>
       ${actionHtml}
-      </div>
     </div>`;
+  const cover = event.image ? `<img class="event-cover thumb" alt="" src="${event.image}">` : '';
+  return collapsible('ev-' + event.id, head, eventDetails(event), 'card event-card', `data-ref="event-${event.id}"`, cover);
 }
 
 function tabButtons(key, options) {
@@ -456,12 +477,13 @@ function toggleOpen(key) {
   });
 }
 
-function collapsible(key, headHtml, bodyHtml, extraClass = '') {
+function collapsible(key, headHtml, bodyHtml, extraClass = '', attrs = '', preHtml = '') {
   const open = Boolean(state.open[key]);
   return `
-    <div class="collapsible ${extraClass} ${openClass(key)}" data-open-key="${key}">
+    <div class="collapsible ${extraClass} ${openClass(key)}" data-open-key="${key}" ${attrs}>
+      ${preHtml ? `<div class="collapsible-pre" onclick="toggleOpen('${key}')">${preHtml}</div>` : ''}
       <div class="collapsible-head" role="button" tabindex="0" aria-expanded="${open}"
-           onclick="toggleOpen('${key}')"
+           onclick="if (event.target.closest('button, a, input, select, textarea')) return; toggleOpen('${key}')"
            onkeydown="if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggleOpen('${key}'); }">
         <div>${headHtml}</div>
         <span class="chev" aria-hidden="true">&#9662;</span>
@@ -543,14 +565,15 @@ function exportReportPdf(archived) {
   if (!window.jspdf) return toast('The PDF tool could not load. Check your connection.');
 
   const doc = new window.jspdf.jsPDF();
-  const reportEvents = events.filter((event) => (event.status === 'Archived') === archived);
+  const reportEvents = events.filter((event) =>
+    (event.status === 'Archived') === archived && (state.reportOrg === 'All' || orgOf(event).name === state.reportOrg));
   let y = 20;
 
   doc.setFontSize(18);
   doc.text('Campus Event Companion - Report', 14, y);
   y += 8;
   doc.setFontSize(11);
-  doc.text(`${archived ? 'Archived' : 'Active'} events  |  ${new Date().toLocaleDateString()}`, 14, y);
+  doc.text(`${archived ? 'Archived' : 'Active'} events${state.reportOrg === 'All' ? '' : '  |  ' + state.reportOrg}  |  ${new Date().toLocaleDateString()}`, 14, y);
   y += 12;
 
   doc.setFont('helvetica', 'bold');
@@ -821,6 +844,12 @@ function navigate(role, page) {
   scrollTo(0, 0);
 }
 
+function toggleSidebar() {
+  const open = $('#sidebar').classList.toggle('open');
+  $('#scrim').classList.toggle('show', open);
+  document.body.classList.toggle('no-scroll', open);
+}
+
 function toggleUserMenu(event) {
   event.stopPropagation();
   const menu = $('#user-menu');
@@ -844,6 +873,7 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') cl
 
 function render() {
   archivePastEvents();
+  document.body.classList.remove('no-scroll');
 
   const user = state.user;
   const role = user.role;
@@ -861,6 +891,7 @@ function render() {
 
   $('#app').innerHTML = `
     <div class="app">
+      <div class="scrim" id="scrim" onclick="toggleSidebar()"></div>
       <aside class="sidebar" id="sidebar">
         <div class="brand">Campus Event Companion<small>${PANEL_LABEL[role]}</small></div>
         ${links}
@@ -869,7 +900,7 @@ function render() {
 
       <div class="main">
         <header class="topbar">
-          <button class="menu-btn" aria-label="Menu" onclick="$('#sidebar').classList.toggle('open')">&#9776;</button>
+          <button class="menu-btn" aria-label="Menu" onclick="toggleSidebar()">&#9776;</button>
           <b>${pageTitle}</b>
           <div class="user-menu" id="user-menu">
             <button type="button" class="user-chip" aria-haspopup="true" aria-expanded="false" onclick="toggleUserMenu(event)">
@@ -1138,7 +1169,9 @@ function orgDashboard() {
 }
 
 function orgMyEvents() {
-  const rows = orgEvents().map((event) => {
+  const list = orgEvents();
+  if (!list.length) return '<p>No events yet. Create one to get started.</p>';
+  return list.map((event) => {
     const lifecycle = lifecycleStatus(event);
     const review = reviewLabel(event);
     const needsRevision = event.status === 'Rejected' || (event.status === 'Pending review' && event.revision);
@@ -1147,15 +1180,13 @@ function orgMyEvents() {
     if (needsRevision) actions.push(`<button class="btn secondary" onclick="reviseEvent(${event.id})">Revise</button>`);
     if (lifecycle === 'Upcoming') actions.push(`<button class="btn danger" onclick="cancelEvent(${event.id})">Cancel</button>`);
 
-    return [
-      event.title, event.date, event.venue,
-      `${registrationCount(event.id)} / ${event.capacity}`,
-      badge(review, statusTone(review)),
-      badge(lifecycle, statusTone(lifecycle)),
-      `<div class="row nowrap">${actions.join('') || '—'}</div>`,
-    ];
-  });
-  return dataTable(['Event', 'Date', 'Venue', 'Registered', 'Review', 'Status', 'Actions'], rows, orgEvents().map((event) => 'event-' + event.id));
+    return eventRow(event, `
+      <div class="event-meta">
+        <div class="row">${badge(review, statusTone(review))}${badge(lifecycle, statusTone(lifecycle))}</div>
+        <p class="text-small">${registrationCount(event.id)} / ${event.capacity} registered</p>
+        ${actions.length ? `<div class="row">${actions.join('')}</div>` : ''}
+      </div>`, { hideOrg: true });
+  }).join('');
 }
 
 function cancelEvent(eventId) {
@@ -1635,9 +1666,19 @@ function adminUsers() {
     <h3 class="mt-lg">Organization Accounts</h3>${tableFor('Organization')}`;
 }
 
+function setReportOrg(name) {
+  state.reportOrg = name;
+  render();
+}
+
 function adminReports() {
   const archived = isArchiveTab('reports');
-  const list = events.filter((event) => (event.status === 'Archived') === archived);
+  const orgNames = [...new Set(organizations.filter((org) => org.status === 'Approved').map((org) => org.name))];
+  if (state.reportOrg !== 'All' && !orgNames.includes(state.reportOrg)) state.reportOrg = 'All';
+  const orgOptions = ['All', ...orgNames].map((name) =>
+    `<option value="${name}" ${name === state.reportOrg ? 'selected' : ''}>${name === 'All' ? 'All organizations' : name}</option>`).join('');
+  const list = events.filter((event) =>
+    (event.status === 'Archived') === archived && (state.reportOrg === 'All' || orgOf(event).name === state.reportOrg));
   const eventIds = list.map((event) => event.id);
   const relevant = registrations.filter((r) => eventIds.includes(r.eventId));
   const checkedIn = relevant.filter((r) => r.status === 'Checked in').length;
@@ -1646,6 +1687,9 @@ function adminReports() {
 
   return `
     ${tabButtons('reports', [['active', 'Active'], ['archive', 'Archive']])}
+    <div class="row mt-sm">
+      <select id="report-org" class="grow" onchange="setReportOrg(this.value)">${orgOptions}</select>
+    </div>
     <div class="grid">
       ${statCard(relevant.length, 'Total registrations')}
       ${statCard(checkedIn, 'Checked in')}
@@ -2503,4 +2547,3 @@ if (document.readyState === 'loading') {
 } else {
   renderLogin();
 }
-
