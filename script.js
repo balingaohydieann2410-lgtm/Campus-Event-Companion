@@ -45,15 +45,15 @@ function to12Hour(value) {
 const DEMO_ACCOUNTS = [
   {
     role: 'student',
-    email: `demo.student${EMAIL_DOMAIN}`,
+    email: `bautista.123456${EMAIL_DOMAIN}`,
     password: 'student123',
-    name: 'Demo Student',
-    studentId: '00000000000',
+    name: 'Criz Bautista',
+    studentId: '02000406812',
     course: 'BS in Computer Science',
   },
   {
     role: 'org',
-    email: `alpha${EMAIL_DOMAIN}`,
+    email: `org${EMAIL_DOMAIN}`,
     password: 'org123',
     accessKey: 'ORG-ALPHA',
     name: 'ALPHA',
