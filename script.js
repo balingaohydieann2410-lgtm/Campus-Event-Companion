@@ -1,703 +1,3084 @@
-:root {
-  --primary: #0b3d91;
-  --accent: #2f6bdb;
-  --bg: #f2f5fa;
-  --card: #ffffff;
-  --text: #1b2333;
-  --muted: #5d6779;
-  --border: #dfe5ef;
-  --ok: #17744a;
-  --bad: #b83227;
-  --warn: #8a5a00;
+const $ = (selector) => document.querySelector(selector);
 
-  box-sizing: border-box;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+const EMAIL_DOMAIN = '@ortigas-cainta.sti.edu.ph';
+const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const CATEGORIES = ['Academic', 'Sports', 'Social', 'Workshop', 'Arts'];
+const ALL_PROGRAMS = [
+  'BS in Computer Science',
+  'BS in Information Technology',
+  'BS in Computer Engineering',
+  'BS in Entertainment and Multimedia Computing',
+  'BS in Multimedia Arts',
+  'BS in Tourism Management',
+  'BS in Hospitality Management',
+  'BS in Criminology',
+  'BS in Business Administration',
+  'BS in Accountancy',
+  'BS in Accounting Information System',
+  'BA in Communication',
+  'BS in Psychology',
+];
+const COURSES = ['Student Council', 'General (All Courses)', ...ALL_PROGRAMS];
+const STUDENT_COURSES = ALL_PROGRAMS;
+
+const CLOCK_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
+function isoDate(offsetDays = 0) {
+  return new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
+}
+const TODAY = isoDate();
+
+function escapeHtml(text) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  return text.replace(/[&<>"]/g, (char) => entities[char]);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0f131b;
-    --card: #1a2030;
-    --text: #e8ecf4;
-    --muted: #a3adbf;
-    --border: #2b3448;
-    --ok: #4cc38a;
-    --bad: #ff8a7e;
-    --warn: #f0b45a;
+function to12Hour(value) {
+  if (!value) return '9:00 AM';
+  let [hours, minutes] = value.split(':').map(Number);
+  const period = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12 || 12;
+  return `${hours}:${String(minutes).padStart(2, '0')} ${period}`;
+}
+
+
+const DEMO_ACCOUNTS = [
+  {
+    role: 'student',
+    email: `demo.student${EMAIL_DOMAIN}`,
+    password: 'student123',
+    name: 'Demo Student',
+    studentId: '00000000000',
+    course: 'BS in Computer Science',
+  },
+  {
+    role: 'org',
+    email: `org${EMAIL_DOMAIN}`,
+    password: 'org123',
+    accessKey: 'ORG-ALPHA',
+    name: 'ALPHA',
+    course: 'BS in Computer Science',
+    members: 64,
+  },
+  {
+    role: 'admin',
+    email: `davis${EMAIL_DOMAIN}`,
+    password: 'admin123',
+    accessKey: 'ADMIN-KEY-2026',
+    name: 'Sarah Davis',
+  },
+];
+
+const FLOOR_HEIGHT = 0.9;
+
+const campusPlaces = {
+  'Parking (Back)': { kind: 'parking', box: [4.2, -9.75, 8.4, 4.7], label: 'Parking' },
+  'Parking (Left)': { kind: 'parking', box: [-8.9, 0, 3.2, 10.8], label: 'Parking' },
+  'PE Area (Gym)': {
+    kind: 'pe', box: [-2.6, -9.2, 4, 4.2], label: 'PE Area',
+    roof: { box: [-2.6, -9.0, 4.2, 4.6], height: 1.6, posts: [[-4.5, -11.1], [-0.7, -11.1], [-4.5, -8.8], [-0.7, -8.8]] },
+  },
+  'Gymnasium': { kind: 'gym', box: [-2.6, -4.9, 6.7, 3.6], label: 'Gymnasium' },
+  'PE Area (Building C)': { kind: 'pe', box: [8.1, -3.75, 4, 3.3], label: 'PE Area' },
+  'Building B': { kind: 'tower', box: [-4.55, 1, 4.4, 2.8], floors: 4, label: 'Building B' },
+  'Building C': { kind: 'tower', box: [7.4, 0.4, 4.4, 2.8], floors: 5, rooftop: true, label: 'Building C' },
+  'Gazebo': { kind: 'gazebo', box: [-1.17, 1.8, 1.75, 5.4], label: 'Gazebo' },
+  'Court': { kind: 'court', box: [2.4, 1.25, 4.75, 6.3], label: 'Basketball Court' },
+  'Chess Area': {
+    kind: 'chess', box: [8.35, 4.2, 3.5, 2.9], label: 'Chess Tables',
+    roof: { box: [8.3, 3.75, 3.9, 3.9], height: 1.35, posts: [[6.45, 5.6], [10.15, 5.6], [6.45, 3.7], [10.15, 3.7]] },
+  },
+  'Admission': {
+    kind: 'admission', box: [1, 8.1, 10.5, 4], label: 'Admission',
+    buildings: [[-2.55, 8.1, 2, 2], [4.1, 8.1, 2, 2]],
+  },
+  'Plaza': { kind: 'plaza', box: [1, 8.1, 10.5, 4], label: 'Plaza' },
+  'Back Gate': { kind: 'backgate', box: [9.9, -6.75, 1.25, 2.3], label: 'Back Gate' },
+  'Entrance': { kind: 'entrance', box: [-0.85, 11.6, 1.85, 1], label: 'Entrance' },
+};
+
+const locations = [
+  { name: 'Convention Hall',      building: 'Building B · 1st floor', keyword: 'Convention',    place: 'Building B', floor: 1 },
+  { name: 'Library',              building: 'Building B · 2nd floor', keyword: 'Library',       place: 'Building B', floor: 2 },
+  { name: 'Student Consultation', building: 'Building B · 3rd floor', keyword: 'Student C',     place: 'Building B', floor: 3 },
+  { name: 'Function Hall',        building: 'Building C · 1st floor', keyword: 'Function Hall', place: 'Building C', floor: 1 },
+  { name: 'Engineering',          building: 'Building C · 2nd floor', keyword: 'Engineering',   place: 'Building C', floor: 2 },
+  { name: 'IT Rooms',             building: 'Building C · 3rd floor', keyword: 'IT Rooms',      place: 'Building C', floor: 3 },
+  { name: 'Rooftop Deck',         building: 'Building C · 5th floor', keyword: 'Rooftop',       place: 'Building C', floor: 5 },
+  { name: 'University Gym',       building: 'Gymnasium',              keyword: 'University Gym', place: 'Gymnasium' },
+  { name: 'PE Area (Gym)',        building: 'Covered, joined to the gym', keyword: 'PE Area (Gym)', place: 'PE Area (Gym)' },
+  { name: 'Open Grounds',         building: 'Basketball Court',       keyword: 'Open Grounds',  place: 'Court' },
+  { name: 'Chess Tables',         building: 'Covered PE area, joined to Building C', keyword: 'Chess', place: 'Chess Area' },
+  { name: 'PE Area (Building C)', building: 'Beside Building C',      keyword: 'PE Area (Building C)', place: 'PE Area (Building C)' },
+  { name: 'Gazebo',               building: 'Between Building B and the court', keyword: 'Gazebo', place: 'Gazebo' },
+  { name: 'Admission',            building: 'Admission buildings',    keyword: 'Admission',     place: 'Admission' },
+  { name: 'Plaza',                building: 'Covered, between the admission buildings', keyword: 'Plaza', place: 'Plaza' },
+  { name: 'Parking (Left)',  building: 'West side',  keyword: 'Parking (Left)', place: 'Parking (Left)', bookable: false },
+  { name: 'Parking (Back)',  building: 'North side', keyword: 'Parking (Back)', place: 'Parking (Back)', bookable: false },
+  { name: 'Back Gate',       building: 'East side',  keyword: 'Back Gate',      place: 'Back Gate', bookable: false },
+  { name: 'Entrance',        building: 'Main gate',  keyword: 'Entrance',       place: 'Entrance', bookable: false },
+];
+
+const SEED_EVENTS = [
+  { id: 1, title: 'Student Council General Assembly', category: 'Social', date: isoDate(3), time: '9:00 AM',
+    venue: 'Convention Hall', orgId: 'ORG-CSG', capacity: 500, status: 'Live',
+    description: 'Council plans, budget report and an open forum with students.' },
+  { id: 2, title: 'CS/IT Hackathon Kickoff', category: 'Academic', date: isoDate(4), time: '8:00 AM',
+    venue: 'IT Rooms, Rm 203', orgId: 'ORG-ALPHA', capacity: 80, status: 'Live',
+    description: 'Team up and build a campus app in one day, with mentors from the industry.' },
+  { id: 3, title: 'CPE Robotics Workshop', category: 'Workshop', date: isoDate(5), time: '1:00 PM',
+    venue: 'Engineering, Lab 2', orgId: 'ORG-ACES', capacity: 40, status: 'Pending review',
+    description: 'Hands-on session on Arduino sensors and basic robot movement.' },
+  { id: 4, title: 'BMMA Film Showcase', category: 'Arts', date: isoDate(6), time: '6:00 PM',
+    venue: 'Function Hall', orgId: 'ORG-LIKHA', capacity: 150, status: 'Live',
+    description: 'Screening of student short films, followed by a Q&A with the directors.' },
+  { id: 5, title: 'Tourism Familiarization Orientation', category: 'Social', date: isoDate(7), time: '10:00 AM',
+    venue: 'Student Consultation', orgId: 'ORG-TMSOC', capacity: 60, status: 'Live',
+    description: 'Prepare for the annual familiarization trip: itinerary, safety and requirements.' },
+  { id: 6, title: 'Culinary Showdown', category: 'Workshop', date: isoDate(8), time: '2:00 PM',
+    venue: 'Function Hall, Demo Kitchen', orgId: 'ORG-HMSOC', capacity: 100, status: 'Live',
+    description: 'Teams compete in a live cooking challenge judged by guest chefs.' },
+  { id: 7, title: 'Photo Walk 2026', category: 'Arts', date: isoDate(9), time: '7:00 AM',
+    venue: 'Open Grounds', orgId: 'ORG-APERTURE', capacity: 50, status: 'Live',
+    description: 'A morning walk around campus with tips on composition and light.' },
+  { id: 8, title: 'Intramurals Kick-off', category: 'Sports', date: isoDate(10), time: '9:00 AM',
+    venue: 'University Gym', orgId: 'ORG-LABAN', capacity: 300, status: 'Live',
+    description: 'Opening ceremony and first games of the inter-department sports festival.' },
+  { id: 9, title: 'Tree Planting Drive', category: 'Social', date: isoDate(11), time: '8:00 AM',
+    venue: 'Open Grounds', orgId: 'ORG-SIBOL', capacity: 120, status: 'Live',
+    description: 'Help green the campus. Seedlings, gloves and snacks are provided.' },
+  { id: 10, title: 'Battle of the Bands', category: 'Arts', date: isoDate(12), time: '5:00 PM',
+    venue: 'Convention Hall', orgId: 'ORG-MUSICA', capacity: 400, status: 'Live',
+    description: 'Student bands compete for the campus stage. Come cheer them on.' },
+  { id: 11, title: 'Crime Scene Investigation Seminar', category: 'Academic', date: isoDate(13), time: '1:00 PM',
+    venue: 'Library, Rm 2', orgId: 'ORG-CRIM', capacity: 90, status: 'Live',
+    description: 'A guest investigator walks through how a real crime scene is processed.' },
+  { id: 12, title: 'Business Plan Pitching', category: 'Academic', date: isoDate(14), time: '9:00 AM',
+    venue: 'Student Consultation', orgId: 'ORG-ACTIONS', capacity: 70, status: 'Live',
+    description: 'Student teams pitch their business ideas to a panel of entrepreneurs.' },
+  { id: 13, title: 'Mental Health Awareness Talk', category: 'Social', date: isoDate(15), time: '1:00 PM',
+    venue: 'Function Hall', orgId: 'ORG-SEEK', capacity: 100, status: 'Pending review',
+    description: 'A talk on stress, wellbeing and where to find campus support.' },
+  { id: 14, title: 'Freshmen Orientation', category: 'Social', date: isoDate(-20), time: '9:00 AM',
+    venue: 'Convention Hall', orgId: 'ORG-ALPHA', capacity: 120, status: 'Archived',
+    description: 'Welcome program for incoming students.' },
+  { id: 15, title: 'Web Development Workshop', category: 'Workshop', date: isoDate(11), time: '1:00 PM',
+    venue: 'IT Rooms, Rm 204', orgId: 'ORG-ALPHA', capacity: 60, status: 'Live',
+    description: 'Hands-on workshop on building a responsive website from scratch.' },
+];
+
+function seedRegistration(eventId, name, emailName, status) {
+  return { eventId, name, email: emailName + EMAIL_DOMAIN, status, ticket: '' };
+}
+
+const SEED_REGISTRATIONS = [
+  seedRegistration(2, 'Cheska Fuentes', 'fuentes.401234', 'Checked in'),
+  seedRegistration(2, 'Mark Jameson Molito', 'molito.402345', 'Pending'),
+  seedRegistration(2, 'Joaquin Matthew Cera', 'cera.403456', 'Checked in'),
+  seedRegistration(15, 'Yno Lopez', 'lopez.404567', 'Pending'),
+  seedRegistration(15, 'John Mark Francisco', 'francisco.405678', 'Checked in'),
+  seedRegistration(1, 'Erwin Serrano', 'serrano.407890', 'Pending'),
+  seedRegistration(8, 'Gian Miguel Hernandez', 'hernandez.408901', 'Pending'),
+  seedRegistration(14, 'Jullian Kerby Denaga', 'denaga.401234', 'Checked in'),
+  seedRegistration(14, 'Effeny Mae Capalaran', 'capalaran.402345', 'Checked in'),
+  seedRegistration(14, 'Genesis Delos Reyes', 'delosreyes.404567', 'Pending'),
+];
+SEED_REGISTRATIONS.forEach((registration, index) => {
+  registration.ticket = 'CEC-2611-' + String(index + 1).padStart(4, '0');
+});
+
+const SEED_ORGS = [
+  { name: 'CSG', orgId: 'ORG-CSG', course: 'Student Council', members: 120, status: 'Approved',
+    description: 'Central Student Government: the voice of all students.' },
+  { name: 'ALPHA', orgId: 'ORG-ALPHA', course: 'BS in Information Technology', members: 64, status: 'Approved',
+    description: 'Computer Science and IT students: coding, hackathons and tech talks.' },
+  { name: 'ACES', orgId: 'ORG-ACES', course: 'BS in Computer Engineering', members: 48, status: 'Approved',
+    description: 'Computer engineering students: robotics, electronics and workshops.' },
+  { name: 'LIKHA', orgId: 'ORG-LIKHA', course: 'BS in Multimedia Arts', members: 52, status: 'Approved',
+    description: 'Multimedia arts students: films, animation and creative showcases.' },
+  { name: 'TMSOC', orgId: 'ORG-TMSOC', course: 'BS in Tourism Management', members: 45, status: 'Approved',
+    description: 'Tourism management students: tours, trips and industry talks.' },
+  { name: 'HMSOC', orgId: 'ORG-HMSOC', course: 'BS in Hospitality Management', members: 58, status: 'Approved',
+    description: 'Hospitality management students: culinary and service events.' },
+  { name: 'APERTURE', orgId: 'ORG-APERTURE', course: 'General (All Courses)', members: 40, status: 'Approved',
+    description: 'Photography group open to all students.' },
+  { name: 'LABAN', orgId: 'ORG-LABAN', course: 'General (All Courses)', members: 70, status: 'Approved',
+    description: 'Sports and wellness group open to all students.' },
+  { name: 'SIBOL', orgId: 'ORG-SIBOL', course: 'General (All Courses)', members: 36, status: 'Approved',
+    description: 'Environment and community service group open to all students.' },
+  { name: 'MUSICA ORCA', orgId: 'ORG-MUSICA', course: 'General (All Courses)', members: 33, status: 'Approved',
+    description: 'Music and performing arts group open to all students.' },
+  { name: 'CRIM VISION', orgId: 'ORG-CRIM', course: 'BS in Criminology', members: 55, status: 'Approved',
+    description: 'Criminology students: seminars, simulations and field activities.' },
+  { name: 'ACTIONS', orgId: 'ORG-ACTIONS', course: 'BS in Business Administration', members: 47, status: 'Approved',
+    description: 'Business administration and communication students: pitches, fairs and talks.' },
+  { name: 'SEEKOLOHIYA', orgId: 'ORG-SEEK', course: 'BS in Psychology', members: 30, status: 'Approved',
+    description: 'Psychology students: wellbeing talks and community outreach.' },
+  { name: 'Chess Club', orgId: 'ORG-CHESSCLUB', course: 'General (All Courses)', members: 18, status: 'Pending',
+    description: 'Weekly chess training and friendly tournaments.' },
+  { name: 'Esports Guild', orgId: 'ORG-ESPORTS', course: 'General (All Courses)', members: 25, status: 'Pending',
+    description: 'Organizes campus esports leagues and watch parties.' },
+];
+
+const events = [];
+const registrations = [];
+const organizations = [];
+const userDirectory = [];
+
+const state = {
+  user: null,
+  authMode: 'login',
+  authTab: 'student',
+  page: 'home',
+  query: '',
+  category: 'All',
+  orgFilter: 'All',
+  reportOrg: 'All',
+  attendeeEventId: 0,
+  editingEventId: 0,
+  selectedLocation: '',
+  calendarOffset: 0,
+  tabs: {},
+  open: {},
+  theme: 'system',
+  notifications: [],
+  settings: {
+    emailNotifications: true,
+    registrationConfirmations: true, eventReminders: true, eventChanges: true,
+    orgAnnouncements: true, profileVisible: true,
+    reviewUpdates: true, newRegistrations: true, checkInAlerts: false,
+    publicOrgProfile: true, showMemberCount: true,
+    newSubmissions: true, newOrgSignups: true, dailySummary: false,
+  },
+};
+
+const DEFAULT_SETTINGS = { ...state.settings };
+
+let backend = null;
+let demoMode = false;
+let authBusy = false;
+let bootDone = false;
+let sessionShown = false;
+let renderPending = false;
+let unsubscribers = [];
+let loaded = {};
+
+const regId = (eventId, email) => `${eventId}_${email}`;
+
+function createLocalBackend() {
+  const store = {};
+  const listeners = {};
+  const authUsers = new Map();
+  const authCallbacks = [];
+  let current = null;
+  let uidCounter = 0;
+  const timers = {};
+
+  const collection = (name) => (store[name] = store[name] || new Map());
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+  const fail = (code) => Object.assign(new Error(code), { code });
+  const person = () => (current ? { uid: current.uid, email: current.email, verified: current.verified } : null);
+  const sent = [];
+  const fireAuth = () => authCallbacks.forEach((callback) => callback(person()));
+
+  function emit(name) {
+    clearTimeout(timers[name]);
+    timers[name] = setTimeout(() => {
+      const docs = [...collection(name)].map(([id, data]) => ({ id, ...clone(data) }));
+      (listeners[name] || []).forEach((callback) => callback(docs));
+    }, 0);
+  }
+
+  return {
+    name: 'local',
+    onAuth(callback) {
+      authCallbacks.push(callback);
+      setTimeout(() => callback(person()), 0);
+    },
+    async signIn(email, password) {
+      const found = authUsers.get(email);
+      if (!found || found.password !== password) throw fail('auth/invalid-credential');
+      current = found;
+      fireAuth();
+      return person();
+    },
+    async signUp(email, password) {
+      if (authUsers.has(email)) throw fail('auth/email-already-in-use');
+      current = { uid: 'local-' + (++uidCounter), email, password, verified: false };
+      authUsers.set(email, current);
+      fireAuth();
+      return person();
+    },
+    async signOut() {
+      current = null;
+      fireAuth();
+    },
+    sent,
+    verifyEmail(email) { const found = authUsers.get(email); if (found) found.verified = true; },
+    async sendVerification() {
+      if (!current) throw fail('auth/requires-recent-login');
+      sent.push({ type: 'verify', to: current.email });
+    },
+    async sendReset(email) { sent.push({ type: 'reset', to: email }); },
+    async deleteUser() {
+      if (current) authUsers.delete(current.email);
+      current = null;
+      fireAuth();
+    },
+    async changePassword(oldPassword, newPassword) {
+      if (!current || current.password !== oldPassword) throw fail('auth/invalid-credential');
+      current.password = newPassword;
+    },
+    async get(name, id) {
+      const data = collection(name).get(id);
+      return data ? { id, ...clone(data) } : null;
+    },
+    async set(name, id, data) {
+      collection(name).set(id, clone(data));
+      emit(name);
+    },
+    async update(name, id, patch) {
+      const data = collection(name).get(id);
+      if (!data) throw fail('not-found');
+      Object.assign(data, clone(patch));
+      emit(name);
+    },
+    async remove(name, id) {
+      collection(name).delete(id);
+      emit(name);
+    },
+    async batch(operations) {
+      operations.forEach(({ collection: name, id, data }) => {
+        collection(name).set(id, clone(data));
+        emit(name);
+      });
+    },
+    listen(name, callback) {
+      listeners[name] = listeners[name] || [];
+      listeners[name].push(callback);
+      emit(name);
+      return () => { listeners[name] = listeners[name].filter((item) => item !== callback); };
+    },
+  };
+}
+
+function friendlyError(error) {
+  const code = (error && error.code) || '';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(code)) return 'Wrong email or password.';
+  if (/email-already-in-use/.test(code)) return 'That email already has an account.';
+  if (/too-many-requests/.test(code)) return 'Too many attempts. Please wait a moment and try again.';
+  if (/network/.test(code)) return 'No internet connection. Check your connection and try again.';
+  if (/operation-not-allowed/.test(code)) return 'Email/Password sign-in is not turned on in Firebase.';
+  if (/permission-denied/.test(code)) return 'Firebase blocked this action. Check the Firestore rules.';
+  if (/weak-password/.test(code)) return 'That password is too weak.';
+  return (error && error.message) || 'Something went wrong.';
+}
+
+function reportError(error) {
+  console.error(error);
+  toast('Could not save: ' + friendlyError(error));
+}
+
+const persist = (promise) => Promise.resolve(promise).catch(reportError);
+
+const isDemoEmail = (email) => DEMO_ACCOUNTS.some((account) => account.email === email);
+const validEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+function renderLoading(text) {
+  $('#app').innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>${text}</p></div>`;
+}
+
+function seedOperations() {
+  const demoStudent = DEMO_ACCOUNTS[0].email;
+  const operations = [];
+  SEED_ORGS.forEach((org, index) => operations.push({ collection: 'organizations', id: org.orgId, data: { ...org, order: index } }));
+  SEED_EVENTS.forEach((event) => operations.push({ collection: 'events', id: String(event.id), data: event }));
+  SEED_REGISTRATIONS.forEach((item, index) => {
+    const id = regId(item.eventId, item.email);
+    operations.push({ collection: 'registrations', id, data: { ...item, id, ts: index } });
+  });
+
+  const note = (index, to, text, link) => ({
+    collection: 'notifications', id: 'seed-' + index,
+    data: { id: 'seed-' + index, to, text, time: timestamp(), ts: index, read: false, link },
+  });
+  operations.push(
+    note(1, demoStudent, 'Welcome to Campus Event Companion.', { page: 'home' }),
+    note(2, demoStudent, 'Schedule update: Intramurals kick-off time confirmed.',
+      { page: 'explore', ref: 'event-8', patch: { query: '', category: 'All', orgFilter: 'All' } }),
+    note(3, 'ORG-ALPHA', 'Welcome! Submit your events for review and track them in My Events.', { page: 'events' }),
+    note(4, 'admin', 'New event for approval: CPE Robotics Workshop (ACES).', { page: 'events', ref: 'event-3' }),
+    note(5, 'admin', 'New event for approval: Mental Health Awareness Talk (SEEKOLOHIYA).', { page: 'events', ref: 'event-13' }),
+  );
+
+  const people = [
+    { name: 'Cheska Fuentes', email: `fuentes.401234${EMAIL_DOMAIN}`, role: 'student' },
+    { name: 'Mark Jameson Molito', email: `molito.409012${EMAIL_DOMAIN}`, role: 'student' },
+    ...SEED_ORGS.filter((org) => org.status === 'Approved' && org.orgId !== 'ORG-ALPHA').map((org) => ({
+      name: org.name, email: org.name.toLowerCase().replace(/[^a-z0-9]/g, '') + EMAIL_DOMAIN, role: 'org', accessKey: org.orgId,
+    })),
+  ];
+  people.forEach((person, index) => operations.push({
+    collection: 'users', id: 'seed-' + index, data: { ...person, status: 'Offline', seed: true },
+  }));
+
+  operations.push({ collection: 'meta', id: 'seed', data: { at: Date.now() } });
+  return operations;
+}
+
+async function seedIfNeeded() {
+  try {
+    if (await backend.get('meta', 'seed')) return;
+    await backend.batch(seedOperations());
+  } catch (error) {
+    console.error('Seeding skipped', error);
   }
 }
 
-:root[data-theme="dark"] {
-  --bg: #0f131b;
-  --card: #1a2030;
-  --text: #e8ecf4;
-  --muted: #a3adbf;
-  --border: #2b3448;
-  --ok: #4cc38a;
-  --bad: #ff8a7e;
-  --warn: #f0b45a;
+const activeCollections = () =>
+  state.user && state.user.role === 'admin'
+    ? ['events', 'organizations', 'registrations', 'notifications', 'users']
+    : ['events', 'organizations', 'registrations', 'notifications'];
+
+function replaceAll(target, items) {
+  target.splice(0, target.length, ...items);
 }
 
-body[data-role="org"]   { --primary: #1b4332; --accent: #d68c45; }
-body[data-role="admin"] { --primary: #2b2d42; --accent: #e09f1f; }
-
-* { box-sizing: border-box; }
-
-html, body { height: 100%; }
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-
-h1, h2, h3 { margin: 0; line-height: 1.2; }
-h2 { font-size: 22px; }
-h3 { font-size: 16px; }
-p  { margin: 2px 0; color: var(--muted); }
-a  { cursor: pointer; }
-
-button, input, select, textarea { font: inherit; color: inherit; }
-
-input, select, textarea {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-}
-
-label {
-  display: block;
-  margin: 10px 0 4px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.app { display: flex; min-height: 100%; }
-.main { flex: 1; min-width: 0; }
-.page { max-width: 1000px; margin: 0 auto; padding: 20px; }
-
-.sidebar {
-  position: sticky;
-  top: 0;
-  align-self: flex-start;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex-shrink: 0;
-  width: 236px;
-  height: 100vh;
-  height: 100dvh;
-  overflow-y: auto;
-  padding: 18px 12px;
-  background: var(--primary);
-  color: #fff;
-}
-
-.sidebar a {
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: #fff;
-  opacity: 0.85;
-}
-.sidebar a:hover  { background: #ffffff1f; }
-.sidebar a.active { background: var(--accent); opacity: 1; font-weight: 600; }
-
-.brand { padding: 4px 12px 14px; font-size: 17px; font-weight: 700; line-height: 1.2; }
-.brand small { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; opacity: 0.8; }
-
-.test-access {
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid #ffffff40;
-  font-size: 12px;
-}
-.test-access span { padding: 0 12px; opacity: 0.75; }
-
-.topbar {
-  position: sticky;
-  top: env(safe-area-inset-top, 0px);
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
-}
-.topbar b { font-size: 16px; }
-
-.user-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.menu-btn {
-  display: none;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: none;
-  font-size: 18px;
-}
-
-.card {
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 14px;
-  margin: 14px 0;
-}
-
-.stat b { display: block; font-size: 28px; color: var(--primary); }
-body[data-role="admin"] .stat b { color: var(--text); }
-
-.event-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
-.event-row > div:nth-child(2) { flex: 1; min-width: 0; }
-
-.date-box {
-  flex-shrink: 0;
-  width: 52px;
-  padding: 6px 0;
-  border-radius: 8px;
-  background: var(--bg);
-  text-align: center;
-  font-size: 12px;
-}
-.date-box b { display: block; font-size: 20px; color: var(--primary); }
-
-.btn {
-  padding: 9px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--primary);
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-}
-.btn.secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
-.btn.success   { background: var(--ok); color: #fff; }
-.btn.danger    { background: var(--bad); color: #fff; }
-.btn:disabled  { opacity: 0.5; cursor: default; }
-
-.chip {
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  background: var(--card);
-  cursor: pointer;
-}
-
-.badge {
-  display: inline-block;
-  padding: 2px 10px;
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  background: var(--bg);
-  font-size: 12px;
-  font-weight: 600;
-}
-.badge.ok   { color: var(--ok); }
-.badge.bad  { color: var(--bad); }
-.badge.warn { color: var(--warn); }
-
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
-th { font-weight: 600; color: var(--muted); }
-
-.tabs { display: flex; gap: 6px; margin: 14px 0 4px; }
-.tabs button {
-  flex: 1;
-  padding: 9px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-  cursor: pointer;
-}
-.tabs button.on { border-color: var(--primary); background: var(--primary); color: #fff; }
-.tabs.narrow { max-width: 320px; margin-bottom: 12px; }
-
-.switch { position: relative; display: inline-block; width: 42px; height: 24px; margin: 0 8px 0 0; vertical-align: middle; }
-.switch input { width: 0; height: 0; padding: 0; border: 0; opacity: 0; }
-.switch span {
-  position: absolute;
-  inset: 0;
-  border-radius: 99px;
-  background: #98a2b3;
-  cursor: pointer;
-  transition: 0.2s;
-}
-.switch span::before {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-  transition: 0.2s;
-}
-.switch input:checked + span { background: var(--ok); }
-.switch input:checked + span::before { transform: translateX(18px); }
-.switch input:disabled + span { opacity: 0.6; cursor: default; }
-
-.checkbox-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; font-size: 15px; color: var(--text); }
-.checkbox-row input { width: auto; }
-
-.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.calendar-heading { text-align: center; font-size: 11px; color: var(--muted); }
-.calendar-blank { visibility: hidden; }
-.calendar-day {
-  min-height: 64px;
-  padding: 4px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-  font-size: 11px;
-}
-.calendar-event {
-  display: block;
-  margin-top: 2px;
-  padding: 1px 4px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--accent);
-  color: #fff;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.bar-row {
-  display: grid;
-  grid-template-columns: minmax(80px, 170px) 1fr 30px;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 0;
-  font-size: 13px;
-}
-.bar-fill { display: block; height: 14px; min-width: 2px; border-radius: 4px; background: var(--accent); }
-
-.auth { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
-
-.hero {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 40px;
-  background: var(--primary);
-  color: #fff;
-}
-.hero p { color: #ffffffcc; }
-
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  width: 100%;
-  max-width: 460px;
-  margin: 0 auto;
-  padding: 32px;
-}
-
-.form-error { min-height: 20px; margin-top: 8px; font-size: 13px; color: var(--bad); }
-.demo-accounts { margin-top: 16px; font-size: 12px; line-height: 1.9; color: var(--muted); }
-.demo-accounts a, .link { color: var(--accent); text-decoration: underline; }
-
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: #0009;
-}
-
-.modal {
-  width: 100%;
-  max-width: 440px;
-  max-height: 90vh;
-  padding: 20px;
-  overflow: auto;
-  border-radius: 14px;
-  background: var(--card);
-}
-
-#toast {
-  position: fixed;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  z-index: 40;
-  max-width: 90%;
-  padding: 10px 16px;
-  border-radius: 8px;
-  background: #222;
-  color: #fff;
-  text-align: center;
-  opacity: 0;
-  transform: translate(-50%, 40px);
-  transition: 0.2s;
-}
-#toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-.qr-box { display: inline-block; padding: 10px; border-radius: 8px; background: #fff; }
-.scanner-video { width: 100%; min-height: 180px; border-radius: 10px; background: #000; }
-
-.map-canvas {
-  height: clamp(300px, 58vh, 560px);
-  overflow: hidden;
-  border-radius: 10px;
-  background: linear-gradient(#cfe8b0, #fffbd6);
-}
-.location-card { margin: 8px 0; padding: 10px 12px; cursor: pointer; }
-.location-card.active { border-color: var(--accent); outline: 2px solid var(--accent); }
-
-.row     { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.nowrap  { flex-wrap: nowrap; }
-.spread  { justify-content: space-between; }
-.start   { align-items: flex-start; }
-.center  { text-align: center; justify-content: center; }
-.grow    { flex: 1; min-width: 130px; }
-.grow-2  { flex: 2; min-width: 160px; }
-.mt-sm   { margin-top: 12px; }
-.mt-md   { margin-top: 16px; }
-.mt-lg   { margin-top: 20px; }
-.no-wrap-btn { white-space: nowrap; }
-
-@media (max-width: 820px) {
-  .sidebar {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 20;
-    transform: translateX(-100%);
-    transition: transform 0.2s;
+function onCollection(name, docs) {
+  if (name === 'events') {
+    replaceAll(events, docs.map((doc) => ({ ...doc, id: Number(doc.id) })).sort((a, b) => a.id - b.id));
+  } else if (name === 'organizations') {
+    replaceAll(organizations, docs.sort((a, b) => (a.order || 0) - (b.order || 0)));
+  } else if (name === 'registrations') {
+    replaceAll(registrations, docs.sort((a, b) => (a.ts || 0) - (b.ts || 0)));
+  } else if (name === 'notifications') {
+    replaceAll(state.notifications, docs.sort((a, b) => (b.ts || 0) - (a.ts || 0)));
+  } else if (name === 'users') {
+    replaceAll(userDirectory, docs.filter((doc) => doc.role !== 'admin').map((doc) => ({
+      name: doc.name, email: doc.email, role: doc.role === 'org' ? 'Organization' : 'Student', status: doc.status || 'Offline',
+    })));
   }
-  .sidebar.open { transform: none; }
-
-  .menu-btn { display: block; }
-  .auth { grid-template-columns: 1fr; }
-  .hero { padding: 28px; }
-  .page { padding: 14px; }
-  .event-row { flex-wrap: wrap; }
-  .calendar-day { min-height: 48px; font-size: 10px; }
-  .calendar-event { font-size: 9px; }
-}
-
-.text-small   { font-size: 12px; }
-.details-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
-.grow-map     { flex: 2; min-width: 280px; }
-.grow-side    { flex: 1; min-width: 240px; }
-
-.badge.info { color: var(--accent); border-color: var(--accent); }
-.badge.bad  { border-color: var(--bad); }
-.org-line   { margin-top: 4px; }
-
-.sidebar a { display: flex; align-items: center; justify-content: space-between; }
-.count {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: 99px;
-  background: var(--bad);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-}
-
-.notification { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 10px 0; }
-.notification.unread { border-left: 4px solid var(--accent); }
-.note-text { color: var(--text); }
-
-.settings-card { margin-top: 14px; }
-.setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border);
-}
-.setting-row:first-child { border-top: 0; }
-.setting-row .switch { margin: 0; flex-shrink: 0; }
-.detail b { word-break: break-word; }
-
-.scan-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  background: #000;
-  color: #fff;
-  padding-top: env(safe-area-inset-top, 0px);
-}
-.scan-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-.scan-top .btn { background: #ffffff26; }
-.scan-body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-#my-qr-reader { width: 100%; border: 0 !important; }
-.scan-hint { margin: 14px 16px; text-align: center; color: #fff; }
-.scan-manual { margin: 0 16px 20px; }
-.scan-manual summary { text-align: center; cursor: pointer; color: #ffffffcc; }
-.scan-manual .row { margin-top: 10px; }
-
-.page.wide { max-width: 1240px; padding: 24px 28px; }
-
-.collapsible-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; cursor: pointer; }
-.collapsible-head > :first-child { flex: 1; min-width: 0; }
-.collapsible-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
-.collapsible .chev { flex-shrink: 0; margin-top: 2px; font-size: 18px; color: var(--muted); transition: transform 0.25s; }
-.collapsible.open > .collapsible-head .chev { transform: rotate(180deg); }
-.collapsible-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  transition: grid-template-rows 0.25s ease, visibility 0s 0.25s;
-}
-.collapsible.open > .collapsible-body {
-  grid-template-rows: 1fr;
-  visibility: visible;
-  transition: grid-template-rows 0.25s ease, visibility 0s;
-}
-.collapsible-inner { min-height: 0; overflow: hidden; }
-.collapsible-content { padding-top: 14px; }
-.org-card .collapsible-content { margin-top: 14px; border-top: 1px solid var(--border); }
-.org-card > .collapsible-head:hover h3 { color: var(--accent); }
-.org-about { color: var(--text); margin: 4px 0 8px; }
-.org-event {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-}
-.org-event:first-child { border-top: 0; }
-.org-events { margin-top: 6px; }
-.password-dots { font-size: 18px; letter-spacing: 3px; color: var(--text); }
-
-.time-btn {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-  text-align: left;
-  cursor: pointer;
-}
-.time-btn svg { color: var(--muted); }
-
-.clock-head { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0; }
-.clock-part {
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--bg);
-  color: var(--muted);
-  font-size: 44px;
-  font-weight: 600;
-  line-height: 1.1;
-  cursor: pointer;
-}
-.clock-part.on { background: var(--primary); color: #fff; }
-.clock-colon { font-size: 40px; font-weight: 600; }
-.clock-period {
-  display: flex;
-  flex-direction: column;
-  margin-left: 8px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.clock-period button { padding: 8px 12px; border: 0; background: none; color: var(--muted); font-weight: 600; cursor: pointer; }
-.clock-period button.on { background: var(--primary); color: #fff; }
-.clock-wrap {
-  width: min(260px, 100%);
-  aspect-ratio: 1;
-  margin: 0 auto;
-  cursor: pointer;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.clock-svg { display: block; width: 100%; height: 100%; }
-.clock-face { fill: var(--bg); }
-.clock-hand { stroke: var(--accent); stroke-width: 2; }
-.clock-center { fill: var(--accent); }
-.clock-knob { fill: var(--accent); }
-.clock-label { fill: var(--text); font-size: 15px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.clock-label.on { fill: #fff; font-weight: 700; }
-
-.combo { position: relative; }
-.combo input { padding-right: 40px; }
-.combo-toggle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 40px;
-  height: 100%;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 16px;
-  cursor: pointer;
-}
-.combo-list {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  z-index: 10;
-  display: none;
-  max-height: 220px;
-  margin: 0;
-  padding: 4px;
-  overflow-y: auto;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-  box-shadow: 0 8px 24px #0006;
-}
-.combo-list.open { display: block; }
-.combo-list li { padding: 9px 10px; border-radius: 6px; cursor: pointer; }
-.combo-list li:hover, .combo-list li.active { background: var(--primary); color: #fff; }
-.combo-list li.combo-empty { color: var(--muted); font-size: 13px; cursor: default; }
-.combo-list li.combo-empty:hover { background: none; color: var(--muted); }
-
-.location-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 12px; }
-.location-grid .location-card { margin: 0; }
-.event-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-.map-event { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
-.map-event b { display: block; }
-
-.home-banner { margin-bottom: 20px; padding: 22px 24px; border-radius: 14px; background: var(--primary); color: #fff; }
-.home-banner p { color: #ffffffcc; }
-.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; align-items: start; }
-.home-side { display: flex; flex-direction: column; gap: 16px; }
-
-@media (max-width: 980px) {
-  .home-grid { grid-template-columns: minmax(0, 1fr); }
-}
-
-@media (max-width: 560px) {
-  .event-grid { grid-template-columns: minmax(0, 1fr); }
-  .page.wide { padding: 14px; }
-  .home-banner { padding: 18px; }
-}
-
-
-.event-card { padding: 0; overflow: hidden; margin: 10px 0; }
-.event-card > .event-row { margin: 0; padding: 16px; }
-.event-card { transition: box-shadow 0.3s; }
-.event-cover { display: block; width: 100%; max-height: 180px; object-fit: cover; }
-.card > .event-cover { margin: -16px -16px 12px; width: calc(100% + 32px); max-width: none; }
-.event-cover.preview { max-height: 220px; border-radius: 12px; margin: 0; width: 100%; }
-.modal-cover { border-radius: 12px; margin-bottom: 12px; max-height: 160px; }
-.image-preview { margin: 8px 0 4px; }
-.file-input { padding: 10px; }
-.notification.clickable { cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
-.notification.clickable:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); }
-.view-hint { color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
-.decision { margin: 10px 0 0; font-weight: 600; }
-.decision.ok { color: #1a7f4b; }
-.decision.bad { color: #c0392b; }
-.decision.warn { color: #b9770e; }
-.flash { animation: flash 2.4s ease; }
-@keyframes flash {
-  0%, 60% { box-shadow: 0 0 0 3px var(--accent), 0 0 24px rgba(0, 120, 255, 0.35); }
-  100% { box-shadow: none; }
-}
-
-
-.sidebar-logout { margin-top: auto; }
-.user-menu { position: relative; }
-.user-chip { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 4px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; }
-.user-chip:hover, .user-menu.open .user-chip { background: rgba(127, 127, 127, 0.16); }
-.user-chip:focus-visible { outline: 2px solid var(--accent); }
-.chev-s { font-style: normal; font-size: 12px; opacity: 0.7; transition: transform 0.2s; }
-.user-menu.open .chev-s { transform: rotate(180deg); }
-.user-dropdown {
-  display: none; position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; z-index: 60;
-  background: var(--card, #fff); color: var(--text, inherit); border: 1px solid var(--border);
-  border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); padding: 6px;
-}
-.user-menu.open .user-dropdown { display: block; }
-.user-dropdown-head { display: flex; flex-direction: column; padding: 10px 12px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
-.user-dropdown button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
-.user-dropdown button:hover { background: rgba(127, 127, 127, 0.16); }
-.user-dropdown .danger-text { color: var(--bad, #c0392b); font-weight: 600; }
-.event-cover.full { max-height: none; height: auto; border-radius: 12px; margin: 0 0 14px; object-fit: contain; }
-.event-cover.preview { max-height: 480px; height: auto; object-fit: contain; background: rgba(127, 127, 127, 0.12); }
-.event-approval .row { align-items: center; }
-@media (max-width: 760px) { .user-chip span { display: none; } }
-.user-menu { margin-left: auto; }
-.user-chip { margin-left: 0; color: var(--muted); }
-.user-dropdown { color: var(--text); }
-.decision { margin: 8px 0 0; }
-
-
-.collapsible-pre { cursor: pointer; }
-.event-card { padding: 0; }
-.event-card > .collapsible-head { padding: 16px; }
-.event-card > .collapsible-head:hover h3 { color: var(--accent); }
-.event-card .collapsible-content { margin: 0 16px; padding: 14px 0 16px; border-top: 1px solid var(--border); }
-.event-card .event-row { margin: 0; padding: 0; flex: 1; }
-.event-card > .collapsible-pre .event-cover { border-radius: 0; width: 100%; max-height: 180px; object-fit: cover; margin: 0; }
-.event-card.open > .collapsible-pre { display: none; }
-.event-card .event-cover.full { margin: 0 0 14px; }
-.event-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-align: right; }
-.event-meta .row { justify-content: flex-end; }
-@media (max-width: 820px) {
-  .event-meta { align-items: flex-start; text-align: left; }
-  .event-meta .row { justify-content: flex-start; }
-}
-
-.scrim { display: none; }
-@media (max-width: 820px) {
-  .sidebar {
-    position: fixed; top: 0; bottom: 0; left: 0; height: 100vh; height: 100dvh; max-height: none;
-    width: min(280px, 85vw); box-shadow: 0 0 40px rgba(0, 0, 0, 0.45); z-index: 30;
+  loaded[name] = true;
+  if (!state.user) return;
+  if (!sessionShown && activeCollections().every((item) => loaded[item])) {
+    sessionShown = true;
+    render();
+  } else {
+    softRender();
   }
-  .scrim.show { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 25; }
-  body.no-scroll { overflow: hidden; }
+}
+
+function softRender() {
+  if (!state.user || !sessionShown) return;
+  const active = document.activeElement;
+  const typing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+  if (typing || document.querySelector('.overlay') || state.page === 'map' || state.page === 'create') {
+    renderPending = true;
+    return;
+  }
+  renderPending = false;
+  render();
+}
+
+function attachListeners() {
+  activeCollections().forEach((name) => {
+    unsubscribers.push(backend.listen(name, (docs) => onCollection(name, docs), reportError));
+  });
+}
+
+function stopSession() {
+  unsubscribers.forEach((stop) => stop());
+  unsubscribers = [];
+  loaded = {};
+  sessionShown = false;
+  renderPending = false;
+  [events, registrations, organizations, userDirectory, state.notifications].forEach((list) => list.splice(0, list.length));
+}
+
+async function accessProblem(profile) {
+  if (profile.role !== 'org') return '';
+  const application = await backend.get('organizations', profile.accessKey);
+  if (application && application.status !== 'Approved') {
+    return application.status === 'Pending'
+      ? 'Your organization is waiting for admin approval.'
+      : 'Your organization was not approved.';
+  }
+  return '';
+}
+
+async function startSession(authUser, profile) {
+  state.user = { ...profile, uid: authUser.uid, email: authUser.email };
+  state.settings = { ...DEFAULT_SETTINGS, ...(profile.settings || {}) };
+  state.page = 'home';
+  state.open = {};
+  state.tabs = {};
+  renderLoading('Loading campus events…');
+  await seedIfNeeded();
+  attachListeners();
+  persist(backend.update('users', authUser.uid, { status: 'Active' }));
+}
+
+async function handleAuthChange(authUser) {
+  if (authBusy) return;
+  if (!authUser) {
+    if (state.user) {
+      stopSession();
+      state.user = null;
+      renderLogin();
+    } else if (!bootDone) {
+      renderLogin();
+    }
+    bootDone = true;
+    return;
+  }
+  bootDone = true;
+  if (state.user) return;
+
+  if (!authUser.verified && !isDemoEmail(authUser.email)) {
+    await backend.signOut();
+    renderLogin();
+    return;
+  }
+
+  authBusy = true;
+  try {
+    const profile = await backend.get('users', authUser.uid);
+    if (!profile || (await accessProblem(profile))) {
+      await backend.signOut();
+      renderLogin();
+      return;
+    }
+    await startSession(authUser, profile);
+  } catch (error) {
+    console.error(error);
+    renderLogin();
+  } finally {
+    authBusy = false;
+  }
+}
+
+function waitForFirebase() {
+  if (window.FB) return Promise.resolve(window.FB);
+  if (!window.FB_PENDING || window.FB_ERROR) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const done = () => resolve(window.FB || null);
+    window.addEventListener('fb-ready', done, { once: true });
+    window.addEventListener('fb-failed', done, { once: true });
+    setTimeout(done, 10000);
+  });
+}
+
+async function boot() {
+  renderLoading('Connecting…');
+  const firebase = await waitForFirebase();
+  demoMode = !firebase;
+  backend = firebase || createLocalBackend();
+  backend.onAuth(handleAuthChange);
+}
+
+function newTicket() {
+  let ticket;
+  do {
+    ticket = 'CEC-2611-' + (10000 + Math.floor(Math.random() * 90000));
+  } while (registrations.some((item) => item.ticket === ticket));
+  return ticket;
+}
+
+const NAV = {
+  student: [
+    ['home', 'Home'], ['explore', 'Explore Events'], ['my', 'My Events'], ['calendar', 'Calendar'],
+    ['notifications', 'Notifications'], ['map', 'Campus Map'], ['profile', 'Profile'], ['settings', 'Settings'],
+  ],
+  org: [
+    ['home', 'Dashboard'], ['events', 'My Events'], ['create', 'Create Event'], ['attendees', 'Attendees'],
+    ['analytics', 'Analytics'], ['notifications', 'Notifications'], ['map', 'Campus Map'],
+    ['profile', 'Org Profile'], ['settings', 'Settings'],
+  ],
+  admin: [
+    ['home', 'Dashboard'], ['organizations', 'Organization Approvals'], ['events', 'Event Approvals'],
+    ['users', 'Users'], ['reports', 'Reports'], ['notifications', 'Notifications'], ['map', 'Campus Map'],
+    ['profile', 'Profile'], ['settings', 'Settings'],
+  ],
+};
+
+const PANEL_LABEL = { student: 'Student portal', org: 'Org dashboard panel', admin: 'Admin panel' };
+
+const findEvent = (id) => events.find((event) => event.id === id);
+const liveEvents = () => events.filter((event) => event.status === 'Live' && !event.cancelled);
+const orgEvents = () => events.filter((event) => event.orgId === state.user.accessKey);
+const registrationCount = (eventId) => registrations.filter((r) => r.eventId === eventId).length;
+const checkedInCount = (eventId) => registrations.filter((r) => r.eventId === eventId && r.status === 'Checked in').length;
+
+function findLocation(event) {
+  return locations.find((place) => event.venue.includes(place.keyword) || event.venue.includes(place.name));
+}
+
+function archivePastEvents() {
+  events.forEach((event) => {
+    if (event.status === 'Live' && event.date < TODAY) event.status = 'Archived';
+  });
 }
 
 
-.loading-screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); }
-.spinner { width: 36px; height: 36px; border-radius: 50%; border: 4px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.notice { margin: 8px 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; background: rgba(240, 180, 90, 0.18); border: 1px solid var(--warn); color: var(--text); }
-
-.forgot { margin: 6px 0 0; text-align: right; font-size: 13px; }
-#resend-box { margin-top: 8px; }
-
-.pw-wrap { position: relative; display: block; }
-.pw-wrap input { padding-right: 42px; }
-.pw-eye {
-  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-  width: 36px; height: 36px; display: grid; place-items: center;
-  border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 8px;
+function orgOf(event) {
+  return organizations.find((org) => org.orgId === event.orgId) || { name: event.orgId, course: '' };
 }
-.pw-eye:hover { color: var(--text); }
+
+function lifecycleStatus(event) {
+  if (event.cancelled) return 'Cancelled';
+  return event.date < TODAY ? 'Ended' : 'Upcoming';
+}
+
+function reviewLabel(event) {
+  if (event.status === 'Pending review') return event.revision ? 'On hold: needs revision' : 'Pending review';
+  if (event.status === 'Rejected') return 'Rejected';
+  return 'Approved';
+}
+
+function timestamp() {
+  return new Date().toLocaleString('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+function to24Hour(text) {
+  const match = /^(\d+):(\d+) (AM|PM)$/.exec(text);
+  if (!match) return '09:00';
+  const hours = (Number(match[1]) % 12) + (match[3] === 'PM' ? 12 : 0);
+  return `${String(hours).padStart(2, '0')}:${match[2]}`;
+}
+
+function notify(to, text, setting, link) {
+  if (setting && state.settings[setting] === false) return;
+  const item = {
+    id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    to, text, time: timestamp(), ts: Date.now(), read: false, link: link || null,
+  };
+  state.notifications.unshift(item);
+  persist(backend.set('notifications', item.id, item));
+}
+
+function focusRef(ref) {
+  if (!ref) return;
+  const target = document.querySelector(`[data-ref="${ref}"]`) || document.querySelector(`[data-open-key="${ref}"]`);
+  if (!target) return;
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.classList.add('flash');
+  setTimeout(() => target.classList.remove('flash'), 2400);
+}
+
+function openNotification(id) {
+  const item = state.notifications.find((n) => n.id === id);
+  if (!item || !item.link) return;
+  const { page, ref, patch } = item.link;
+  if (patch) Object.assign(state, patch);
+  if (page === 'attendees') state.tabs.attendees = 'active';
+  if (ref && ref.startsWith('org-')) state.open[ref] = true;
+  if (ref && ref.startsWith('event-')) {
+    if (state.user.role === 'admin') state.open[ref] = true;
+    else state.open['ev-' + ref.slice(6)] = true;
+  }
+  navigate(state.user.role, page);
+  setTimeout(() => focusRef(ref), 60);
+}
+
+function notificationKeys() {
+  const user = state.user;
+  if (user.role === 'student') return ['student', user.email];
+  if (user.role === 'org') return [user.accessKey];
+  return ['admin'];
+}
+const myNotifications = () => state.notifications.filter((item) => notificationKeys().includes(item.to));
+const unreadCount = () => myNotifications().filter((item) => !item.read).length;
+
+function notificationsPage() {
+  const list = myNotifications();
+  const cards = list.map((item) => `
+    <div class="card notification ${item.read ? '' : 'unread'} ${item.link ? 'clickable' : ''}" ${item.link ? `onclick="openNotification('${item.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')openNotification('${item.id}')"` : ''}>
+      <div><p class="note-text">${item.text}</p><p class="text-small">${item.time}</p></div>
+      <div class="row nowrap">${item.read ? '' : badge('New', 'info')}${item.link ? '<span class="view-hint">View ›</span>' : ''}</div>
+    </div>`).join('');
+  const unread = list.filter((item) => !item.read);
+  unread.forEach((item) => { item.read = true; });
+  if (unread.length) persist(Promise.all(unread.map((item) => backend.update('notifications', item.id, { read: true }))));
+  return cards || '<p>You’re all caught up. Nothing new right now.</p>';
+}
+
+
+const badge = (text, tone = '') => `<span class="badge ${tone}">${text}</span>`;
+
+function statusTone(status) {
+  if (['Live', 'Approved', 'Active', 'Checked in'].includes(status)) return 'ok';
+  if (['Pending review', 'Pending', 'On hold: needs revision'].includes(status)) return 'warn';
+  if (status === 'Upcoming') return 'info';
+  if (['Archived', 'Offline', 'Ended'].includes(status)) return '';
+  return 'bad';
+}
+
+const statCard = (value, label) => `<div class="card stat"><b>${value}</b><p>${label}</p></div>`;
+
+function dataTable(headers, rows, refs = []) {
+  const head = headers.map((text) => `<th>${text}</th>`).join('');
+  const body = rows.map((cells, i) => `<tr${refs[i] ? ` data-ref="${refs[i]}"` : ''}>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('');
+  return `<div class="table-wrap card"><table><tr>${head}</tr>${body}</table></div>`;
+}
+
+function barRow(label, value, max) {
+  const width = max ? (value / max) * 100 : 0;
+  return `<div class="bar-row"><span>${label}</span><i class="bar-fill" style="width:${width}%"></i><b>${value}</b></div>`;
+}
+
+function avatar(user, size) {
+  const base = `width:${size}px;height:${size}px;border-radius:50%;flex-shrink:0;`;
+  if (user.photo) return `<img alt="" src="${user.photo}" style="${base}object-fit:cover">`;
+  const initials = user.name.split(' ').map((word) => word[0]).slice(0, 2).join('');
+  return `<span style="${base}display:inline-flex;align-items:center;justify-content:center;` +
+    `background:var(--accent);color:#fff;font-weight:700;font-size:${Math.round(size / 2.4)}px">${initials}</span>`;
+}
+
+function dateBox(isoDateString) {
+  const [, month, day] = isoDateString.split('-');
+  return `<div class="date-box"><b>${Number(day)}</b>${MONTHS[Number(month)]}</div>`;
+}
+
+function eventDetails(event) {
+  const org = orgOf(event);
+  const [venue, ...roomParts] = event.venue.split(', ');
+  const cells = [
+    ['Organization', org.name], ['Course', org.course || 'None'], ['Category', event.category],
+    ['Date', event.date], ['Time', event.time], ['Venue', venue],
+    ['Room', roomParts.join(', ') || 'None'],
+    ['Registered', `${registrationCount(event.id)} / ${event.capacity}`],
+  ].map(([label, value]) => `<div class="detail"><p class="text-small">${label}</p><b>${value}</b></div>`).join('');
+  return `
+    ${event.image ? `<img class="event-cover full" alt="Event cover" src="${event.image}">` : ''}
+    <h3>About</h3>
+    <p>${event.description || 'No description.'}</p>
+    <div class="grid details-grid">${cells}</div>
+    <p><a class="link" onclick="showEventOnMap(${event.id})">View on map</a></p>`;
+}
+
+function eventRow(event, actionHtml = '', options = {}) {
+  const org = orgOf(event);
+  const orgLine = options.hideOrg ? '' : `
+        <p class="org-line">${badge(org.name, 'info')}${org.course ? ` <span class="text-small">${org.course}</span>` : ''}</p>`;
+  const head = `
+    <div class="event-row">
+      ${dateBox(event.date)}
+      <div>
+        <h3>${event.title}</h3>
+        <p>${event.time} · ${event.venue}</p>${orgLine}
+      </div>
+      ${actionHtml}
+    </div>`;
+  const cover = event.image ? `<img class="event-cover thumb" alt="" src="${event.image}">` : '';
+  return collapsible('ev-' + event.id, head, eventDetails(event), 'card event-card', `data-ref="event-${event.id}"`, cover);
+}
+
+function tabButtons(key, options) {
+  const current = state.tabs[key] || options[0][0];
+  const buttons = options.map(([value, label]) =>
+    `<button type="button" class="${current === value ? 'on' : ''}" onclick="setTab('${key}','${value}')">${label}</button>`
+  ).join('');
+  return `<div class="tabs narrow">${buttons}</div>`;
+}
+const isArchiveTab = (key) => state.tabs[key] === 'archive';
+
+function setTab(key, value) {
+  state.tabs[key] = value;
+  render();
+}
+
+const openClass = (key) => (state.open[key] ? 'open' : '');
+
+function toggleOpen(key) {
+  state.open[key] = !state.open[key];
+  document.querySelectorAll('[data-open-key]').forEach((element) => {
+    if (element.dataset.openKey !== key) return;
+    element.classList.toggle('open', state.open[key]);
+    const head = element.querySelector(':scope > [aria-expanded]');
+    if (head) head.setAttribute('aria-expanded', String(state.open[key]));
+  });
+}
+
+function collapsible(key, headHtml, bodyHtml, extraClass = '', attrs = '', preHtml = '') {
+  const open = Boolean(state.open[key]);
+  return `
+    <div class="collapsible ${extraClass} ${openClass(key)}" data-open-key="${key}" ${attrs}>
+      ${preHtml ? `<div class="collapsible-pre" onclick="toggleOpen('${key}')">${preHtml}</div>` : ''}
+      <div class="collapsible-head" role="button" tabindex="0" aria-expanded="${open}"
+           onclick="if (event.target.closest('button, a, input, select, textarea')) return; toggleOpen('${key}')"
+           onkeydown="if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggleOpen('${key}'); }">
+        <div>${headHtml}</div>
+        <span class="chev" aria-hidden="true">&#9662;</span>
+      </div>
+      <div class="collapsible-body"><div class="collapsible-inner"><div class="collapsible-content">${bodyHtml}</div></div></div>
+    </div>`;
+}
+
+function toast(message) {
+  const element = $('#toast');
+  element.textContent = message;
+  element.className = 'show';
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { element.className = ''; }, 3000);
+}
+
+function openModal(html) {
+  $('#modal-root').innerHTML =
+    `<div class="overlay" onclick="if (event.target === this) closeModal()"><div class="modal">${html}</div></div>`;
+}
+
+function closeModal() {
+  const scanner = qrScanner;
+  qrScanner = null;
+  if (scanner) scanner.stop().then(() => scanner.clear()).catch(() => {});
+  $('#modal-root').innerHTML = '';
+  if (renderPending) softRender();
+}
+
+function drawQr(elementId, text) {
+  const box = $('#' + elementId);
+  if (!box) return;
+  box.innerHTML = '';
+  if (typeof QRCode === 'undefined') { box.textContent = text; return; }
+  new QRCode(box, { text, width: 176, height: 176, correctLevel: QRCode.CorrectLevel.M });
+}
+
+
+let downloadsApi;
+
+async function getDownloadsApi() {
+  if (downloadsApi === undefined) {
+    try {
+      downloadsApi = typeof claude !== 'undefined' ? await claude.use('downloads') : null;
+    } catch (error) {
+      downloadsApi = null;
+    }
+  }
+  return downloadsApi;
+}
+
+async function saveFile(filename, data, mimeType) {
+  const api = await getDownloadsApi();
+
+  if (api) {
+    try {
+      await api.save({ filename, data });
+      toast('Saved ' + filename);
+    } catch (error) {
+      if (!error || error.code !== 'declined') toast('Downloads aren’t available here');
+    }
+    return;
+  }
+
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([data], { type: mimeType }));
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+function exportCsv(rows, name) {
+  const quote = (cell) => '"' + String(cell).replace(/"/g, '""') + '"';
+  const csv = rows.map((row) => row.map(quote).join(',')).join('\n');
+  saveFile(name + '.csv', csv, 'text/csv');
+}
+
+function exportReportPdf(archived) {
+  if (!window.jspdf) return toast('The PDF tool could not load. Check your connection.');
+
+  const doc = new window.jspdf.jsPDF();
+  const reportEvents = events.filter((event) =>
+    (event.status === 'Archived') === archived && (state.reportOrg === 'All' || orgOf(event).name === state.reportOrg));
+  let y = 20;
+
+  doc.setFontSize(18);
+  doc.text('Campus Event Companion - Report', 14, y);
+  y += 8;
+  doc.setFontSize(11);
+  doc.text(`${archived ? 'Archived' : 'Active'} events${state.reportOrg === 'All' ? '' : '  |  ' + state.reportOrg}  |  ${new Date().toLocaleDateString()}`, 14, y);
+  y += 12;
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('Event', 14, y);
+  doc.text('Status', 100, y);
+  doc.text('Registered', 135, y);
+  doc.text('Checked in', 168, y);
+  doc.setFont('helvetica', 'normal');
+  y += 7;
+
+  reportEvents.forEach((event) => {
+    if (y > 280) { doc.addPage(); y = 20; }
+    doc.text(event.title.slice(0, 42), 14, y);
+    doc.text(event.status, 100, y);
+    doc.text(String(registrationCount(event.id)), 135, y);
+    doc.text(String(checkedInCount(event.id)), 168, y);
+    y += 7;
+  });
+  if (!reportEvents.length) doc.text('No events.', 14, y);
+
+  saveFile(`report-${archived ? 'archive' : 'active'}.pdf`, doc.output('arraybuffer'), 'application/pdf');
+}
+
+function exportAttendees(eventId) {
+  const rows = [['Name', 'Email', 'Status']];
+  registrations
+    .filter((registration) => registration.eventId === eventId)
+    .forEach((r) => rows.push([r.name, r.email, r.status]));
+  exportCsv(rows, 'attendees');
+}
+
+function renderLogin() {
+  document.body.dataset.role = state.authTab;
+  if (state.authMode === 'signup' && state.authTab !== 'admin') return renderSignup();
+
+  const extraLabel = { org: 'Organization ID', admin: 'Admin access key' }[state.authTab];
+  const tabs = ['student', 'org', 'admin'].map((role) =>
+    `<button type="button" class="${role === state.authTab ? 'on' : ''}" onclick="switchAuthTab('${role}')">` +
+    `${role[0].toUpperCase() + role.slice(1)}</button>`
+  ).join('');
+  const demoLinks = DEMO_ACCOUNTS
+    .map((account, index) => `<a onclick="fillDemoAccount(${index})">${account.role}</a>`)
+    .join(' · ');
+
+  $('#app').innerHTML = `
+    <div class="auth">
+      <div class="hero">
+        <h1>Welcome Back!</h1>
+        <p>Log in to continue to Campus Event Companion.</p>
+        <p class="mt-sm">Your go-to platform for discovering and managing campus events.
+          Built for students, organizations, and campus leaders.</p>
+      </div>
+
+      <form class="auth-form" onsubmit="handleLogin(event)">
+        <h2>Log in</h2>
+        ${demoMode ? '<div class="notice">Offline demo mode: Firebase is not connected, so nothing is saved after a refresh.</div>' : ''}
+        <div class="tabs">${tabs}</div>
+
+        <label for="login-email">Email</label>
+        <input id="login-email" type="email" autocomplete="username"
+               placeholder="surname.123456${EMAIL_DOMAIN}">
+        ${extraLabel ? `<label for="login-key">${extraLabel}</label>
+                        <input id="login-key" placeholder="${extraLabel}">` : ''}
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" autocomplete="current-password" placeholder="Password">
+        <p class="forgot"><a class="link" onclick="openForgotPassword()">Forgot password?</a></p>
+
+        <div class="form-error" id="form-error" role="alert"></div>
+        <button class="btn">Log in</button>
+        <div id="resend-box"></div>
+
+        <div class="demo-accounts">Demo accounts, tap to fill:<br>${demoLinks}</div>
+        ${state.authTab !== 'admin'
+          ? `<p class="mt-sm">No account?
+               <a class="link" onclick="showAuth('signup')">Create an account</a></p>`
+          : ''}
+      </form>
+    </div>`;
+}
+
+function switchAuthTab(role) {
+  state.authTab = role;
+  renderLogin();
+}
+
+function showAuth(mode) {
+  state.authMode = mode;
+  renderLogin();
+}
+
+function fillDemoAccount(index) {
+  const account = DEMO_ACCOUNTS[index];
+  state.authTab = account.role;
+  renderLogin();
+  $('#login-email').value = account.email;
+  $('#login-password').value = account.password;
+  if (account.accessKey) $('#login-key').value = account.accessKey;
+}
+
+function demoProfile(account) {
+  const { password, ...profile } = account;
+  return { ...profile, status: 'Active' };
+}
+
+async function handleLogin(event) {
+  event.preventDefault();
+  const email = $('#login-email').value.trim().toLowerCase();
+  const password = $('#login-password').value;
+  const key = ($('#login-key') || { value: '' }).value.trim();
+  const showError = (message) => { const box = $('#form-error'); if (box) box.textContent = message; };
+  const button = $('form.auth-form button.btn');
+
+  if (!email || !password) return showError('Enter your email and password.');
+  if (button) button.disabled = true;
+  showError('');
+  const resendBox = $('#resend-box');
+  if (resendBox) resendBox.innerHTML = '';
+  authBusy = true;
+
+  try {
+    let authUser;
+    try {
+      authUser = await backend.signIn(email, password);
+    } catch (error) {
+      const demo = DEMO_ACCOUNTS.find((item) => item.email === email && item.password === password);
+      if (!demo || !/invalid-credential|user-not-found|invalid-login/.test(error.code || '')) throw error;
+      authUser = await backend.signUp(email, password);
+      await backend.set('users', authUser.uid, demoProfile(demo));
+    }
+
+    if (!authUser.verified && !isDemoEmail(email)) {
+      await backend.signOut();
+      showError('Please verify your email first. We sent a link to your inbox when you signed up. Check Spam too.');
+      const box = $('#resend-box');
+      if (box) box.innerHTML = '<button type="button" class="btn secondary" onclick="resendVerification()">Resend verification email</button>';
+      return;
+    }
+
+    const profile = await backend.get('users', authUser.uid);
+    let problem = '';
+    if (!profile) problem = 'This account has no profile. Please create a new account.';
+    else if (profile.role !== state.authTab) problem = `This account doesn’t belong to the ${state.authTab} portal. Choose ${profile.role} above.`;
+    else if (profile.accessKey && profile.accessKey !== key) problem = `Wrong ${profile.role === 'org' ? 'Organization ID' : 'admin access key'}.`;
+    else problem = await accessProblem(profile);
+
+    if (problem) {
+      await backend.signOut();
+      showError(problem);
+      return;
+    }
+    await startSession(authUser, profile);
+  } catch (error) {
+    showError(friendlyError(error));
+  } finally {
+    authBusy = false;
+    const again = $('form.auth-form button.btn');
+    if (again) again.disabled = false;
+  }
+}
+
+async function resendVerification() {
+  const email = ($('#login-email') || { value: '' }).value.trim().toLowerCase();
+  const password = ($('#login-password') || { value: '' }).value;
+  if (!email || !password) return toast('Enter your email and password first');
+  authBusy = true;
+  try {
+    const authUser = await backend.signIn(email, password);
+    if (authUser.verified) {
+      toast('Your email is already verified. You can log in.');
+    } else {
+      await backend.sendVerification();
+      toast('Verification email sent to ' + email);
+    }
+    await backend.signOut();
+  } catch (error) {
+    toast(friendlyError(error));
+  } finally {
+    authBusy = false;
+  }
+}
+
+function openForgotPassword() {
+  const typed = ($('#login-email') || { value: '' }).value.trim();
+  openModal(`
+    <h2>Reset your password</h2>
+    <p>Enter your account email. We’ll send you a link to choose a new password.</p>
+    <label for="reset-email">Email</label>
+    <input id="reset-email" type="email" autocomplete="email" value="${typed}">
+    <div class="form-error" id="reset-error" role="alert"></div>
+    <div class="row mt-md">
+      <button class="btn" id="reset-send" onclick="sendResetLink()">Send reset link</button>
+      <button class="btn secondary" onclick="closeModal()">Cancel</button>
+    </div>`);
+}
+
+async function sendResetLink() {
+  const email = $('#reset-email').value.trim().toLowerCase();
+  const error = $('#reset-error');
+  if (!validEmail(email)) { error.textContent = 'Enter a valid email address.'; return; }
+  $('#reset-send').disabled = true;
+  try {
+    await backend.sendReset(email);
+    openModal(`
+      <h2>Check your email</h2>
+      <p>If <b>${email}</b> has an account, a password reset link is on its way. Open it to choose a new password.</p>
+      <p class="mt-sm text-small">Can’t find it? Check your Spam or Junk folder.</p>
+      <div class="mt-md"><button class="btn" onclick="closeModal()">OK</button></div>`);
+  } catch (failure) {
+    error.textContent = friendlyError(failure);
+    $('#reset-send').disabled = false;
+  }
+}
+
+async function sendMyResetLink() {
+  try {
+    await backend.sendReset(state.user.email);
+    toast('Reset link sent to ' + state.user.email);
+  } catch (error) {
+    toast(friendlyError(error));
+  }
+}
+
+async function logout() {
+  const uid = state.user && state.user.uid;
+  stopSession();
+  state.user = null;
+  renderLogin();
+  try {
+    if (uid) await backend.update('users', uid, { status: 'Offline' });
+  } catch (error) {
+    console.error(error);
+  }
+  if (!state.user) await backend.signOut();
+}
+
+
+const SIGNUP_FIELDS = {
+  student: [
+    ['Full Name', 'text'], ['Student ID', 'studentid'], ['Course', 'course'],
+    ['School Email', 'email'], ['Password', 'password'], ['Confirm Password', 'password'],
+  ],
+  org: [
+    ['Organization Name', 'text'], ['Organization ID', 'text'], ['Organization Email', 'email'],
+    ['Course the organization is for', 'select'],
+    ['Description', 'textarea'], ['Number of Members', 'number'],
+    ['Password', 'password'], ['Confirm Password', 'password'],
+  ],
+};
+
+function signupField([label, type], index) {
+  const id = `signup-${index}`;
+  let input;
+  if (type === 'textarea') {
+    input = `<textarea id="${id}" rows="3"></textarea>`;
+  } else if (type === 'course') {
+    input = `
+      <div class="combo">
+        <input id="${id}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="course-list"
+               placeholder="Select or type your course"
+               onfocus="comboOpen(true)" oninput="comboOpen(false)" onkeydown="comboKey(event)" onblur="comboClose()">
+        <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show courses"
+                onmousedown="event.preventDefault()" onclick="comboToggle()">&#9662;</button>
+        <ul id="course-list" class="combo-list" role="listbox"></ul>
+      </div>`;
+  } else if (type === 'studentid') {
+    input = `<input id="${id}" inputmode="numeric" autocomplete="off" placeholder="11-digit student ID"
+                    oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 11)">`;
+  } else if (type === 'select') {
+    input = `<select id="${id}">${COURSES.map((course) => `<option>${course}</option>`).join('')}</select>`;
+  } else {
+    input = `<input id="${id}" type="${type}"` +
+      (type === 'email' ? ` placeholder="surname.123456${EMAIL_DOMAIN}"` : '') +
+      (type === 'number' ? ' min="1"' : '') + '>';
+  }
+  return `<label for="${id}">${label}</label>${input}`;
+}
+
+function renderSignup() {
+  document.body.dataset.role = state.authTab;
+  const tabs = ['student', 'org'].map((role) =>
+    `<button type="button" class="${role === state.authTab ? 'on' : ''}" onclick="switchAuthTab('${role}')">` +
+    `${role === 'org' ? 'Organization' : 'Student'}</button>`
+  ).join('');
+
+  $('#app').innerHTML = `
+    <div class="auth">
+      <div class="hero">
+        <h1>Welcome!</h1>
+        <p>Create your account for Campus Event Companion.</p>
+        <p class="mt-sm">Your go-to platform for discovering and managing campus events.
+          Built for students, organizations, and campus leaders.</p>
+      </div>
+
+      <form class="auth-form" onsubmit="handleSignup(event)">
+        <h2>Create an Account</h2>
+        <div class="tabs">${tabs}</div>
+        ${SIGNUP_FIELDS[state.authTab].map(signupField).join('')}
+        <div class="form-error" id="form-error" role="alert"></div>
+        <button class="btn">Create Account</button>
+        <p class="mt-sm">Already have an account?
+          <a class="link" onclick="showAuth('login')">Log In</a></p>
+      </form>
+    </div>`;
+}
+
+async function handleSignup(event) {
+  event.preventDefault();
+  const values = SIGNUP_FIELDS[state.authTab].map((field, index) => $('#signup-' + index).value.trim());
+  const showError = (message) => { const box = $('#form-error'); if (box) box.textContent = message; };
+  const isOrg = state.authTab === 'org';
+  const password = values[values.length - 2];
+  const confirmation = values[values.length - 1];
+
+  if (values.some((value) => !value)) return showError('Please fill in every field.');
+  if (password.length < 8) return showError('Password needs at least 8 characters.');
+  if (password !== confirmation) return showError('Passwords don’t match.');
+
+  let email;
+  let profile;
+  let organization = null;
+
+  if (isOrg) {
+    const [name, orgId, orgEmail, course, description, members] = values;
+    email = orgEmail.toLowerCase();
+    if (!validEmail(email)) return showError('Enter a valid organization email. We will send a verification link to it.');
+    if (!(Number(members) > 0)) return showError('Enter how many members you have.');
+    profile = {
+      role: 'org', accessKey: orgId, course, name: escapeHtml(name),
+      members: Number(members), description: escapeHtml(description),
+    };
+    organization = {
+      name: profile.name, orgId, course, members: profile.members, status: 'Pending',
+      description: profile.description, order: Date.now(),
+    };
+  } else {
+    const [name, studentId, course, rawEmail] = values;
+    email = rawEmail.toLowerCase();
+    if (!/^\d{11}$/.test(studentId)) return showError('Student ID must be exactly 11 digits.');
+    if (!email.endsWith(EMAIL_DOMAIN)) return showError(`Use your school email ending in ${EMAIL_DOMAIN}.`);
+    profile = { role: 'student', name: escapeHtml(name), studentId: escapeHtml(studentId), course: escapeHtml(course) };
+  }
+  profile.email = email;
+  profile.status = 'Offline';
+
+  const button = $('form.auth-form button.btn');
+  if (button) button.disabled = true;
+  showError('');
+  authBusy = true;
+  let created = null;
+  let verificationFailed = false;
+
+  try {
+    try {
+      created = await backend.signUp(email, password);
+    } catch (error) {
+      if (/email-already-in-use/.test(error.code || '')) {
+        return showError(isOrg ? 'That organization name is already used.' : 'That email already has an account.');
+      }
+      throw error;
+    }
+
+    if (isOrg && (await backend.get('organizations', organization.orgId))) {
+      await backend.deleteUser();
+      created = null;
+      return showError('That organization ID is already used.');
+    }
+
+    await backend.set('users', created.uid, profile);
+    if (isOrg) {
+      await backend.set('organizations', organization.orgId, organization);
+      notify('admin', `New organization registered: ${profile.name} (${profile.course}).`, 'newOrgSignups',
+        { page: 'organizations', ref: 'org-' + organization.orgId });
+    } else {
+      notify(email, 'Welcome to Campus Event Companion.', null, { page: 'home' });
+    }
+    try {
+      await backend.sendVerification();
+    } catch (mailError) {
+      console.error('Could not send verification email', mailError);
+      verificationFailed = true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await backend.signOut();
+    created = null;
+  } catch (error) {
+    if (created) { try { await backend.signOut(); } catch (ignored) { /* nothing to undo */ } }
+    return showError(friendlyError(error));
+  } finally {
+    authBusy = false;
+    const again = $('form.auth-form button.btn');
+    if (again) again.disabled = false;
+  }
+
+  state.notifications.splice(0, state.notifications.length);
+  state.authMode = 'login';
+  renderLogin();
+  $('#login-email').value = email;
+  if (isOrg) $('#login-key').value = profile.accessKey;
+
+  openModal(`
+    <h2>Check your email</h2>
+    <p>${verificationFailed
+      ? `Your account was created, but we couldn’t send the verification email to <b>${email}</b>. Log in and tap “Resend verification email”.`
+      : `We sent a verification link to <b>${email}</b>. Open it first, then log in.`}</p>
+    <p class="mt-sm text-small">Can’t find it? Check your Spam or Junk folder.</p>
+    ${isOrg ? '<p class="mt-sm">After you verify, an admin still needs to approve your organization before you can log in.</p>' : ''}
+    <div class="mt-md"><button class="btn" onclick="closeModal()">OK</button></div>`);
+}
+
+const EYE_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.06-5.94M9.9 4.24A10.9 10.9 0 0 1 12 4c7 0 11 7 11 7a19.9 19.9 0 0 1-3.17 4.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
+
+function addPasswordEyes(root) {
+  (root || document).querySelectorAll('input[type="password"]').forEach((input) => {
+    if (input.parentElement && input.parentElement.classList.contains('pw-wrap')) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pw-eye';
+    button.tabIndex = -1;
+    button.setAttribute('aria-label', 'Show password');
+    button.innerHTML = EYE_ON;
+    button.addEventListener('mousedown', (e) => e.preventDefault());
+    button.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.innerHTML = show ? EYE_OFF : EYE_ON;
+      button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+    wrap.appendChild(button);
+  });
+}
+new MutationObserver(() => addPasswordEyes()).observe(document.body, { childList: true, subtree: true });
+
+function navigate(role, page) {
+  if (!state.user) return renderLogin();
+  if (role !== state.user.role) {
+    toast(`Access denied: the ${role} panel belongs to a different account type.`);
+    return;
+  }
+  state.page = page;
+  state.editingEventId = 0;
+  eventImageDraft = { owner: -1, data: '' };
+  render();
+  scrollTo(0, 0);
+}
+
+function toggleSidebar() {
+  const open = $('#sidebar').classList.toggle('open');
+  $('#scrim').classList.toggle('show', open);
+  document.body.classList.toggle('no-scroll', open);
+}
+
+function toggleUserMenu(event) {
+  event.stopPropagation();
+  const menu = $('#user-menu');
+  if (!menu) return;
+  const open = menu.classList.toggle('open');
+  menu.querySelector('.user-chip').setAttribute('aria-expanded', String(open));
+}
+
+function closeUserMenu() {
+  const menu = $('#user-menu');
+  if (menu) {
+    menu.classList.remove('open');
+    menu.querySelector('.user-chip').setAttribute('aria-expanded', 'false');
+  }
+}
+
+document.addEventListener('click', (event) => {
+  if (!event.target.closest || !event.target.closest('#user-menu')) closeUserMenu();
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeUserMenu(); });
+
+function render() {
+  archivePastEvents();
+  document.body.classList.remove('no-scroll');
+
+  const user = state.user;
+  const role = user.role;
+  const pageTitle = NAV[role].find(([key]) => key === state.page)[1];
+  document.body.dataset.role = role;
+
+  const content = pages[role][state.page]();
+  const isWidePage = state.page === 'map' || (role === 'student' && state.page === 'home');
+  const unread = unreadCount();
+
+  const links = NAV[role].map(([key, label]) => {
+    const bubble = key === 'notifications' && unread ? `<span class="count">${unread}</span>` : '';
+    return `<a class="${key === state.page ? 'active' : ''}" onclick="navigate('${role}','${key}')">${label}${bubble}</a>`;
+  }).join('');
+
+  $('#app').innerHTML = `
+    <div class="app">
+      <div class="scrim" id="scrim" onclick="toggleSidebar()"></div>
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">Campus Event Companion<small>${PANEL_LABEL[role]}</small></div>
+        ${links}
+        <a class="sidebar-logout" onclick="logout()">Log out</a>
+      </aside>
+
+      <div class="main">
+        <header class="topbar">
+          <button class="menu-btn" aria-label="Menu" onclick="toggleSidebar()">&#9776;</button>
+          <b>${pageTitle}</b>
+          <div class="user-menu" id="user-menu">
+            <button type="button" class="user-chip" aria-haspopup="true" aria-expanded="false" onclick="toggleUserMenu(event)">
+              ${avatar(user, 30)}<span>${user.name}</span><i class="chev-s" aria-hidden="true">&#9662;</i>
+            </button>
+            <div class="user-dropdown" role="menu">
+              <div class="user-dropdown-head"><b>${user.name}</b><span class="text-small">${PANEL_LABEL[role]}</span></div>
+              <button type="button" role="menuitem" onclick="closeUserMenu(); navigate('${role}', 'profile')">Profile</button>
+              <button type="button" role="menuitem" class="danger-text" onclick="closeUserMenu(); logout()">Sign out</button>
+            </div>
+          </div>
+        </header>
+        <main class="page ${isWidePage ? 'wide' : ''}">${content}</main>
+      </div>
+    </div>`;
+
+  if (state.page === 'map') initCampusMap();
+}
+
+
+function registerButton(event) {
+  const alreadyRegistered = registrations.some(
+    (r) => r.eventId === event.id && r.email === state.user.email
+  );
+  return alreadyRegistered
+    ? badge('Registered', 'ok')
+    : `<button class="btn" onclick="openRegistration(${event.id})">Register</button>`;
+}
+
+function studentHome() {
+  const firstName = state.user.name.split(' ')[0];
+  const categoryChips = CATEGORIES.map((category) =>
+    `<button class="chip" onclick="browseCategory('${category}')">${category}</button>`
+  ).join('');
+  const orgChips = organizations.filter((org) => org.status === 'Approved').map((org) =>
+    `<button class="chip" onclick="browseOrg('${org.name}')">${org.name}</button>`
+  ).join('');
+  const upcoming = liveEvents().slice(0, 4).map((event) => eventRow(event, registerButton(event))).join('');
+
+  return `
+    <section class="home-banner">
+      <h2>Welcome Back, ${firstName}!</h2>
+      <p>Find something exciting happening on campus.</p>
+    </section>
+
+    <div class="home-grid">
+      <section>
+        <h3>Upcoming Events</h3>
+        ${upcoming}
+        <button class="btn secondary" onclick="browseCategory('All')">View all events</button>
+      </section>
+
+      <aside class="home-side">
+        <div class="card"><h3>Categories</h3><div class="row mt-sm">${categoryChips}</div></div>
+        <div class="card"><h3>Browse by Organization</h3><div class="row mt-sm">${orgChips}</div></div>
+      </aside>
+    </div>`;
+}
+
+function browseCategory(category) {
+  state.category = category;
+  state.orgFilter = 'All';
+  navigate('student', 'explore');
+}
+
+function browseOrg(orgName) {
+  state.orgFilter = orgName;
+  state.category = 'All';
+  navigate('student', 'explore');
+}
+
+function renderEventList() {
+  const query = state.query.toLowerCase();
+  const matches = liveEvents().filter((event) =>
+    (state.category === 'All' || event.category === state.category) &&
+    (state.orgFilter === 'All' || orgOf(event).name === state.orgFilter) &&
+    event.title.toLowerCase().includes(query)
+  );
+  if (!matches.length) return '<p>No events match. Try another search, category or organization.</p>';
+  return matches.map((event) => eventRow(event, registerButton(event))).join('');
+}
+
+function filterEvents() {
+  state.query = $('#search-input').value;
+  state.category = $('#category-select').value;
+  state.orgFilter = $('#org-select').value;
+  $('#event-list').innerHTML = renderEventList();
+}
+
+function studentExplore() {
+  const option = (value, label, current) =>
+    `<option value="${value}" ${value === current ? 'selected' : ''}>${label}</option>`;
+  const categoryOptions = ['All', ...CATEGORIES]
+    .map((category) => option(category, category === 'All' ? 'All categories' : category, state.category)).join('');
+  const orgOptions = ['All', ...organizations.filter((org) => org.status === 'Approved').map((org) => org.name)]
+    .map((name) => option(name, name === 'All' ? 'All organizations' : name, state.orgFilter)).join('');
+
+  return `
+    <div class="row">
+      <input id="search-input" class="grow-2" placeholder="Search events"
+             value="${escapeHtml(state.query)}" oninput="filterEvents()">
+      <select id="category-select" class="grow" onchange="filterEvents()">${categoryOptions}</select>
+      <select id="org-select" class="grow" onchange="filterEvents()">${orgOptions}</select>
+    </div>
+    <div id="event-list">${renderEventList()}</div>`;
+}
+
+function studentMyEvents() {
+  const mine = registrations.filter((r) => r.email === state.user.email);
+  if (!mine.length) {
+    return '<p>You haven’t registered for any events yet. Open Explore Events to find one.</p>';
+  }
+  return mine.map((registration) => {
+    const event = findEvent(registration.eventId);
+    const lifecycle = lifecycleStatus(event);
+    const actions = lifecycle === 'Upcoming'
+      ? `<button class="btn" onclick="showTicket(${event.id})">Ticket</button>
+         <button class="btn secondary" onclick="cancelRegistration(${event.id})">Cancel</button>`
+      : '';
+    return eventRow(event, `<div class="row">${badge(lifecycle, statusTone(lifecycle))}${actions}</div>`);
+  }).join('');
+}
+
+function studentCalendar() {
+  const now = new Date();
+  const firstOfMonth = new Date(now.getFullYear(), now.getMonth() + state.calendarOffset, 1);
+  const year = firstOfMonth.getFullYear();
+  const month = firstOfMonth.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const headings = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    .map((day) => `<div class="calendar-heading">${day}</div>`).join('');
+  const blanks = '<div class="calendar-blank"></div>'.repeat(firstOfMonth.getDay());
+
+  let days = '';
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const pills = liveEvents()
+      .filter((event) => event.date === iso)
+      .map((event) => `<span class="calendar-event">${event.title}</span>`).join('');
+    days += `<div class="calendar-day">${day}${pills}</div>`;
+  }
+
+  return `
+    <div class="row spread">
+      <h2>${firstOfMonth.toLocaleString('en', { month: 'long' })} ${year}</h2>
+      <div class="row">
+        <button class="btn secondary" aria-label="Previous month" onclick="changeMonth(-1)">&lsaquo;</button>
+        <button class="btn secondary" aria-label="Next month" onclick="changeMonth(1)">&rsaquo;</button>
+      </div>
+    </div>
+    <div class="calendar mt-sm">${headings}${blanks}${days}</div>`;
+}
+
+function changeMonth(step) {
+  state.calendarOffset += step;
+  render();
+}
+
+
+function openRegistration(eventId) {
+  const event = findEvent(eventId);
+  const user = state.user;
+  openModal(`
+    ${event.image ? `<img class="event-cover modal-cover" alt="" src="${event.image}">` : ''}
+    <h2>Register for ${event.title}</h2>
+    <p>${event.date} · ${event.time} · ${event.venue}</p>
+    <label>Full name</label><input value="${user.name}" readonly>
+    <label>Student ID</label><input value="${user.studentId}" readonly>
+    <label>Course</label><input value="${user.course}" readonly>
+    <label>Email</label><input value="${user.email}" readonly>
+    <div class="row mt-md">
+      <button class="btn" onclick="confirmRegistration(${eventId})">Confirm registration</button>
+      <button class="btn secondary" onclick="closeModal()">Cancel</button>
+    </div>`);
+}
+
+function confirmRegistration(eventId) {
+  const event = findEvent(eventId);
+  const ticket = newTicket();
+
+  const registration = {
+    id: regId(eventId, state.user.email), eventId, name: state.user.name, email: state.user.email,
+    status: 'Pending', ticket, ts: Date.now(),
+  };
+  registrations.push(registration);
+  persist(backend.set('registrations', registration.id, registration));
+  notify(state.user.email, `Your registration for ${event.title} is confirmed.`, 'registrationConfirmations', { page: 'my', ref: 'event-' + eventId });
+  notify(event.orgId, `${state.user.name} registered for ${event.title}.`, 'newRegistrations', { page: 'attendees', patch: { attendeeEventId: eventId } });
+
+  openModal(`
+    <div class="center">
+      <h2>Registration successful</h2>
+      <p>You’re registered for ${event.title}.</p>
+      <div class="mt-md"><span class="qr-box" id="qr-box"></span></div>
+      <p class="mt-sm">Ticket ${ticket}</p>
+      <div class="row center mt-md">
+        <button class="btn" onclick="closeModal(); navigate('student', 'my')">Go to my events</button>
+      </div>
+    </div>`);
+  drawQr('qr-box', ticket);
+}
+
+function showTicket(eventId) {
+  const event = findEvent(eventId);
+  const registration = registrations.find(
+    (r) => r.eventId === eventId && r.email === state.user.email
+  );
+  openModal(`
+    <div class="center">
+      <h2>${event.title}</h2>
+      <div class="mt-md"><span class="qr-box" id="qr-box"></span></div>
+      <p class="mt-sm">Ticket ${registration.ticket}</p>
+      <p class="text-small">Show this code on the day of the event.</p>
+      <div class="mt-sm"><button class="btn secondary" onclick="closeModal()">Close</button></div>
+    </div>`);
+  drawQr('qr-box', registration.ticket);
+}
+
+function cancelRegistration(eventId) {
+  const index = registrations.findIndex(
+    (r) => r.eventId === eventId && r.email === state.user.email
+  );
+  if (index >= 0) {
+    const [removed] = registrations.splice(index, 1);
+    persist(backend.remove('registrations', removed.id));
+  }
+  toast('Registration cancelled');
+  render();
+}
+
+function studentProfile() {
+  const user = state.user;
+  return profilePage('Student', [
+    ['Full name', user.name], ['Student ID', user.studentId],
+    ['Course', user.course], ['School email', user.email],
+  ]);
+}
+
+function studentSettings() {
+  return [
+    settingsSection('Notifications', 'Choose what we tell you about.', [
+      settingRow('registrationConfirmations', 'Registration confirmations', 'A message when your event registration is confirmed.'),
+      settingRow('eventReminders', 'Event reminders', 'A reminder the day before an event you registered for.'),
+      settingRow('eventChanges', 'Event changes and cancellations', 'Know right away when an organizer cancels an event.'),
+      settingRow('orgAnnouncements', 'Organization announcements', 'News from the organizations behind the events.'),
+      settingRow('emailNotifications', 'Email notifications', 'Also send these to your school email.'),
+    ]),
+    settingsSection('Privacy', 'Control who can see you.', [
+      settingRow('profileVisible', 'Show my profile to organizers', 'Organizers see your name and course on their attendee list.'),
+    ]),
+    appearanceSection(), securitySection(), accountSection(),
+  ].join('');
+}
+
+function orgDashboard() {
+  const user = state.user;
+  const current = orgEvents().filter((event) => event.status !== 'Archived');
+  const totalRegistrations = current.reduce((sum, event) => sum + registrationCount(event.id), 0);
+  const rows = current.map((event) => eventRow(event, badge(`${registrationCount(event.id)} registered`))).join('');
+
+  return `
+    <h2>Welcome Back, ${user.name}!</h2>
+    <p>Org ID ${user.accessKey}</p>
+    <div class="grid">
+      ${statCard(current.length, 'Total events')}
+      ${statCard(totalRegistrations, 'Registrations')}
+      ${statCard(user.members, 'Members')}
+    </div>
+    <h3>Your Events</h3>
+    ${rows}`;
+}
+
+function orgMyEvents() {
+  const list = orgEvents();
+  if (!list.length) return '<p>No events yet. Create one to get started.</p>';
+  return list.map((event) => {
+    const lifecycle = lifecycleStatus(event);
+    const review = reviewLabel(event);
+    const needsRevision = event.status === 'Rejected' || (event.status === 'Pending review' && event.revision);
+
+    const actions = [];
+    if (needsRevision) actions.push(`<button class="btn secondary" onclick="reviseEvent(${event.id})">Revise</button>`);
+    if (lifecycle === 'Upcoming') actions.push(`<button class="btn danger" onclick="cancelEvent(${event.id})">Cancel</button>`);
+
+    return eventRow(event, `
+      <div class="event-meta">
+        <div class="row">${badge(review, statusTone(review))}${badge(lifecycle, statusTone(lifecycle))}</div>
+        <p class="text-small">${registrationCount(event.id)} / ${event.capacity} registered</p>
+        ${actions.length ? `<div class="row">${actions.join('')}</div>` : ''}
+      </div>`, { hideOrg: true });
+  }).join('');
+}
+
+function cancelEvent(eventId) {
+  const event = findEvent(eventId);
+  openModal(`
+    <h2>Cancel “${event.title}”?</h2>
+    <p>Registered students will be notified. This can’t be undone.</p>
+    <div class="row mt-md">
+      <button class="btn danger" onclick="confirmCancelEvent(${eventId})">Yes, cancel event</button>
+      <button class="btn secondary" onclick="closeModal()">Keep event</button>
+    </div>`);
+}
+
+function confirmCancelEvent(eventId) {
+  const event = findEvent(eventId);
+  event.cancelled = true;
+  persist(backend.update('events', String(event.id), { cancelled: true }));
+  registrations
+    .filter((registration) => registration.eventId === eventId)
+    .forEach((registration) => {
+      notify(registration.email, `“${event.title}” was cancelled by ${orgOf(event).name}.`, 'eventChanges', { page: 'my', ref: 'event-' + eventId });
+    });
+  closeModal();
+  toast('Event cancelled');
+  render();
+}
+
+function reviseEvent(eventId) {
+  state.editingEventId = eventId;
+  state.page = 'create';
+  render();
+  scrollTo(0, 0);
+}
+
+let eventImageDraft = { owner: -1, data: '' };
+
+function uploadEventImage(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return toast('Please choose an image file');
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const shrink = (maxWidth, quality) => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', quality);
+      };
+      let data = shrink(1000, 0.8);
+      if (data.length > 600000) data = shrink(720, 0.7);
+      eventImageDraft.data = data;
+      refreshImagePreview();
+    };
+    img.onerror = () => toast('Could not read that image');
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+function removeEventImage() {
+  eventImageDraft.data = '';
+  refreshImagePreview();
+}
+
+function refreshImagePreview() {
+  const box = $('#image-preview');
+  if (box) box.innerHTML = imagePreviewHtml();
+}
+
+const imagePreviewHtml = () => eventImageDraft.data
+  ? `<img class="event-cover preview" alt="Event cover preview" src="${eventImageDraft.data}">
+     <button type="button" class="btn secondary mt-sm" onclick="removeEventImage()">Remove image</button>`
+  : '<p class="text-small">No image yet. A cover photo makes your event stand out.</p>';
+
+function orgCreateEvent() {
+  const editing = findEvent(state.editingEventId);
+  if (eventImageDraft.owner !== state.editingEventId) {
+    eventImageDraft = { owner: state.editingEventId, data: editing && editing.image ? editing.image : '' };
+  }
+  const [venue, ...roomParts] = editing ? editing.venue.split(', ') : [''];
+  const selected = (isSelected) => (isSelected ? 'selected' : '');
+
+  const venueOptions = locations.filter((place) => place.bookable !== false).map((place) =>
+    `<option ${selected(editing && place.name === venue)}>${place.name}</option>`).join('');
+  const categoryOptions = CATEGORIES.map((category) =>
+    `<option ${selected(editing && category === editing.category)}>${category}</option>`).join('');
+
+  return `
+    <div class="card">
+      <h3>${editing ? 'Revise Event' : 'Create Event'}</h3>
+      ${editing ? `<p>Update the details the admin asked about, then send it back for review.</p>` : ''}
+      <label for="new-title">Event title</label>
+      <input id="new-title" value="${editing ? editing.title : ''}">
+      <label for="new-date">Date</label>
+      <input id="new-date" type="date" value="${editing ? editing.date : ''}">
+      <label for="new-time-btn">Time</label>
+      <input id="new-time" type="hidden" value="${editing ? to24Hour(editing.time) : '09:00'}">
+      <button type="button" id="new-time-btn" class="time-btn" onclick="openClock()">
+        <span id="new-time-text">${editing ? editing.time : '9:00 AM'}</span>${CLOCK_ICON}
+      </button>
+      <label for="new-venue">Venue</label>
+      <select id="new-venue">${venueOptions}</select>
+      <label for="new-room">Room or area (optional)</label>
+      <input id="new-room" placeholder="Room 203" value="${roomParts.join(', ')}">
+      <label for="new-category">Category</label>
+      <select id="new-category">${categoryOptions}</select>
+      <label for="new-description">Description</label>
+      <textarea id="new-description" rows="3" placeholder="What is this event about?">${editing ? editing.description : ''}</textarea>
+      <label for="new-capacity">Capacity</label>
+      <input id="new-capacity" type="number" value="${editing ? editing.capacity : 100}">
+      <label for="new-image">Event image (optional)</label>
+      <input id="new-image" type="file" accept="image/*" class="file-input" onchange="uploadEventImage(this)">
+      <div id="image-preview" class="image-preview">${imagePreviewHtml()}</div>
+      <p class="mt-sm">An admin reviews every event before students can see it.</p>
+      <div class="mt-sm"><button class="btn" onclick="submitEvent()">${editing ? 'Resubmit for Review' : 'Submit for Review'}</button></div>
+    </div>`;
+}
+
+function submitEvent() {
+  const value = (id) => $('#' + id).value.trim();
+  if (!value('new-title') || !value('new-date')) return toast('Enter a title and date first');
+
+  const room = value('new-room');
+  const details = {
+    title: escapeHtml(value('new-title')),
+    category: $('#new-category').value,
+    date: value('new-date'),
+    time: to12Hour(value('new-time')),
+    venue: $('#new-venue').value + (room ? ', ' + escapeHtml(room) : ''),
+    capacity: Number(value('new-capacity')) || 100,
+    description: escapeHtml(value('new-description')),
+    image: eventImageDraft.data,
+  };
+
+  const existing = findEvent(state.editingEventId);
+  if (existing) {
+    Object.assign(existing, details, { status: 'Pending review', revision: false });
+    persist(backend.update('events', String(existing.id), { ...details, status: 'Pending review', revision: false }));
+    notify('admin', `Revised event sent back for review: ${existing.title} (${state.user.name}).`, 'newSubmissions', { page: 'events', ref: 'event-' + existing.id });
+  } else {
+    const newId = Date.now();
+    const created = { id: newId, ...details, orgId: state.user.accessKey, status: 'Pending review', revision: false };
+    events.push(created);
+    persist(backend.set('events', String(newId), created));
+    notify('admin', `New event for approval: ${details.title} (${state.user.name}).`, 'newSubmissions', { page: 'events', ref: 'event-' + newId });
+  }
+
+  state.editingEventId = 0;
+  eventImageDraft = { owner: -1, data: '' };
+  toast('Submitted for admin review');
+  state.page = 'events';
+  render();
+}
+
+
+function orgAttendees() {
+  const archived = isArchiveTab('attendees');
+  const tabs = tabButtons('attendees', [['active', 'Active'], ['archive', 'Archive']]);
+  const available = orgEvents().filter((event) => (event.status === 'Archived') === archived);
+  const selected = available.find((event) => event.id === state.attendeeEventId) || available[0];
+
+  if (!selected) return tabs + '<p>No events here yet.</p>';
+
+  const attendees = registrations
+    .map((registration, index) => ({ registration, index }))
+    .filter(({ registration }) => registration.eventId === selected.id);
+  const attendedCount = attendees.filter(({ registration }) => registration.status === 'Checked in').length;
+
+  const options = available.map((event) =>
+    `<option value="${event.id}" ${event.id === selected.id ? 'selected' : ''}>${event.title}</option>`
+  ).join('');
+
+  const rows = attendees.map(({ registration, index }) => {
+    const checkedIn = registration.status === 'Checked in';
+    const label = checkedIn ? 'Checked in' : (archived ? 'Absent' : 'Pending');
+    const slider = `
+      <label class="switch">
+        <input type="checkbox" ${checkedIn ? 'checked' : ''} ${archived || checkedIn ? 'disabled' : ''}
+               onchange="toggleCheckIn('${registration.id}')">
+        <span></span>
+      </label>${label}`;
+    return [registration.name, registration.email, slider];
+  });
+
+  return `
+    ${tabs}
+    <div class="row">
+      <select class="grow" onchange="selectAttendeeEvent(this)">${options}</select>
+      ${archived ? '' : '<button class="btn" onclick="openScanner()">Scan QR</button>'}
+      <button class="btn secondary" onclick="exportAttendees(${selected.id})">Export CSV</button>
+    </div>
+    <p class="mt-sm">${attendedCount} of ${attendees.length} attended</p>
+    ${dataTable(['Name', 'Email', 'Status'], rows)}`;
+}
+
+function selectAttendeeEvent(select) {
+  state.attendeeEventId = Number(select.value);
+  render();
+}
+
+function toggleCheckIn(registrationId) {
+  const registration = registrations.find((item) => item.id === registrationId);
+  if (!registration) return;
+  if (registration.status === 'Checked in') { toast('Already checked in. This can’t be undone.'); render(); return; }
+  registration.status = 'Checked in';
+  persist(backend.update('registrations', registration.id, { status: registration.status }));
+  render();
+}
+
+const setScanMessage = (text) => {
+  const element = $('#scan-message');
+  if (element) element.textContent = text;
+};
+
+let qrScanner = null;
+let lastCode = '';
+let lastTime = 0;
+
+function openScanner() {
+  $('#modal-root').innerHTML = `
+    <div class="scan-screen">
+      <div class="scan-top">
+        <button class="btn" onclick="closeModal()">✕ Close</button>
+        <b>Scan QR</b>
+      </div>
+      <div class="scan-body">
+        <div id="my-qr-reader"></div>
+        <p id="scan-message" class="scan-hint">Align the QR code inside the frame</p>
+      </div>
+      <details class="scan-manual">
+        <summary>Enter code manually</summary>
+        <div class="row nowrap">
+          <input id="ticket-code" placeholder="CEC-2611-0001">
+          <button class="btn no-wrap-btn" onclick="checkInByTicket($('#ticket-code').value)">Check in</button>
+        </div>
+      </details>
+    </div>`;
+
+  if (typeof Html5Qrcode === 'undefined') {
+    return setScanMessage('Scanner did not load. Enter the code manually.');
+  }
+
+  qrScanner = new Html5Qrcode('my-qr-reader');
+  qrScanner.start(
+    { facingMode: 'environment' },
+    {
+      fps: 10,
+      qrbox: (width, height) => {
+        const size = Math.floor(Math.min(width, height) * 0.7);
+        return { width: size, height: size };
+      },
+    },
+    (text) => {
+      const now = Date.now();
+      if (text === lastCode && now - lastTime < 2500) return;
+      lastCode = text;
+      lastTime = now;
+      if (navigator.vibrate) navigator.vibrate(80);
+      checkInByTicket(text);
+    },
+    () => {}
+  ).catch(() => setScanMessage('Camera blocked. Allow camera access, or enter the code manually.'));
+}
+
+function checkInByTicket(code) {
+  const registration = registrations.find((r) => r.ticket === (code || '').trim());
+  const isMyEvent = registration && orgEvents().some((event) => event.id === registration.eventId);
+
+  if (!isMyEvent) {
+    setScanMessage('Ticket not found for your events.');
+    return false;
+  }
+  registration.status = 'Checked in';
+  persist(backend.update('registrations', registration.id, { status: 'Checked in' }));
+  state.attendeeEventId = registration.eventId;
+  state.tabs.attendees = 'active';
+  closeModal();
+  toast(`${registration.name} checked in`);
+  render();
+  return true;
+}
+
+function orgAnalytics() {
+  const archived = isArchiveTab('analytics');
+  const list = orgEvents().filter((event) => (event.status === 'Archived') === archived);
+  const eventIds = list.map((event) => event.id);
+  const relevant = registrations.filter((r) => eventIds.includes(r.eventId));
+  const checkedIn = relevant.filter((r) => r.status === 'Checked in').length;
+  const rate = relevant.length ? Math.round((checkedIn / relevant.length) * 100) : 0;
+  const maxCount = Math.max(1, ...list.map((event) => registrationCount(event.id)));
+  const bars = list.map((event) => barRow(event.title, registrationCount(event.id), maxCount)).join('');
+
+  return `
+    ${tabButtons('analytics', [['active', 'Active'], ['archive', 'Archive']])}
+    <div class="grid">
+      ${statCard(relevant.length, 'Total registrations')}
+      ${statCard(checkedIn, 'Checked in')}
+      ${statCard(rate + '%', 'Attendance rate')}
+    </div>
+    <div class="card"><h3>Registrations Per Event</h3>${bars || '<p>Nothing here yet.</p>'}</div>`;
+}
+
+function orgProfile() {
+  const user = state.user;
+  return profilePage('Organization', [
+    ['Organization', user.name], ['Organization ID', user.accessKey],
+    ['Course', user.course || 'General (All Courses)'], ['Members', user.members],
+    ['Login email', user.email], ['Description', user.description || organizations.find((o) => o.orgId === user.accessKey).description],
+  ]);
+}
+
+function orgSettings() {
+  return [
+    settingsSection('Notifications', 'Choose what we tell you about.', [
+      settingRow('reviewUpdates', 'Event review updates', 'When the admin approves, rejects or puts your event on hold.'),
+      settingRow('newRegistrations', 'New registrations', 'Each time a student registers for one of your events.'),
+      settingRow('checkInAlerts', 'Check-in alerts', 'A message each time a student is checked in.'),
+      settingRow('emailNotifications', 'Email notifications', 'Also send these to your organization email.'),
+    ]),
+    settingsSection('Privacy', 'Control what students can see about your organization.', [
+      settingRow('publicOrgProfile', 'Public organization page', 'Students can open your organization from its events.'),
+      settingRow('showMemberCount', 'Show member count', 'Display how many members you have.'),
+    ]),
+    appearanceSection(), securitySection(), accountSection(),
+  ].join('');
+}
+
+
+function adminDashboard() {
+  const firstName = state.user.name.split(' ')[0];
+  return `
+    <h2>Welcome Back, ${firstName}!</h2>
+    <p>Admin dashboard</p>
+    <div class="grid">
+      ${statCard(userDirectory.length, 'Users')}
+      ${statCard(organizations.filter((org) => org.status === 'Pending').length, 'Pending approvals')}
+      ${statCard(liveEvents().length, 'Live events')}
+      ${statCard(events.filter((event) => event.status === 'Pending review').length, 'Pending review')}
+    </div>`;
+}
+
+function orgEmail(org) {
+  return (org.orgId === 'ORG-ALPHA' ? 'org' : org.name.toLowerCase().replace(/[^a-z0-9]/g, '')) + EMAIL_DOMAIN;
+}
+
+function eventStatusLabel(event) {
+  if (event.cancelled) return 'Cancelled';
+  if (event.status === 'Live' || event.status === 'Archived') return event.status;
+  return reviewLabel(event);
+}
+
+function adminOrganizations() {
+  const ordered = organizations.map((org, index) => ({ org, index })).reverse()
+    .sort((a, b) => (b.org.status === 'Pending') - (a.org.status === 'Pending'));
+  return ordered.map(({ org, index }) => {
+    const isPending = org.status === 'Pending';
+    const list = events.filter((event) => event.orgId === org.orgId);
+    const listIds = list.map((event) => event.id);
+    const liveCount = list.filter((event) => event.status === 'Live' && !event.cancelled).length;
+    const pendingCount = list.filter((event) => event.status === 'Pending review').length;
+    const registered = registrations.filter((r) => listIds.includes(r.eventId)).length;
+
+    const head = `
+      <div class="row spread">
+        <h3>${org.name}</h3>
+        ${isPending ? '' : badge(org.status, statusTone(org.status))}
+      </div>
+      <p>${org.description || 'No description.'}</p>
+      <p class="mt-sm">${badge('Course: ' + org.course, 'info')} Org ID ${org.orgId} · ${org.members} members</p>
+      ${isPending ? `
+        <div class="row mt-sm">
+          <button class="btn success" onclick="event.stopPropagation(); setOrganizationStatus('${org.orgId}', 'Approved')">Approve</button>
+          <button class="btn danger" onclick="event.stopPropagation(); setOrganizationStatus('${org.orgId}', 'Rejected')">Reject</button>
+        </div>` : ''}`;
+
+    const details = [
+      ['Organization', org.name], ['Organization ID', org.orgId], ['Course', org.course],
+      ['Members', org.members], ['Status', org.status], ['Login email', orgEmail(org)],
+      ['Events', `${list.length} total · ${liveCount} live · ${pendingCount} pending`],
+      ['Registrations', registered],
+    ].map(([label, value]) => `<div class="detail"><p class="text-small">${label}</p><b>${value}</b></div>`).join('');
+
+    const eventRows = list.length
+      ? list.map((event) => `
+          <div class="org-event">
+            <div><b>${event.title}</b><p class="text-small">${event.date} · ${event.time} · ${event.venue}</p></div>
+            ${badge(eventStatusLabel(event), statusTone(eventStatusLabel(event)))}
+          </div>`).join('')
+      : '<p>No events yet.</p>';
+
+    const body = `
+      <h3>About</h3>
+      <p class="org-about">${org.description || 'No description.'}</p>
+      <div class="grid details-grid">${details}</div>
+      <h3>Events</h3>
+      <div class="org-events">${eventRows}</div>`;
+
+    return collapsible('org-' + org.orgId, head, body, 'card mt-sm org-card');
+  }).join('');
+}
+
+function setOrganizationStatus(orgId, status) {
+  const org = organizations.find((item) => item.orgId === orgId);
+  if (!org) return;
+  org.status = status;
+  persist(backend.update('organizations', orgId, { status }));
+  toast(`${org.name} ${status.toLowerCase()}`);
+  render();
+}
+
+function reviewActions(event) {
+  if (event.status === 'Live') return '<p class="decision ok">✓ Approved. This event is live for students.</p>';
+  if (event.status === 'Rejected') return '<p class="decision bad">✕ Rejected. The organization was notified.</p>';
+  if (event.status === 'Pending review' && event.revision) {
+    return '<p class="decision warn">On hold. Waiting for the organization to revise and resubmit.</p>';
+  }
+  if (event.status !== 'Pending review') return '';
+  return `<div class="row">
+        <button class="btn success" onclick="event.stopPropagation(); setEventStatus(${event.id}, 'Live')">Approve</button>
+        <button class="btn secondary" onclick="event.stopPropagation(); setEventStatus(${event.id}, 'Pending review')">Hold</button>
+        <button class="btn danger" onclick="event.stopPropagation(); setEventStatus(${event.id}, 'Rejected')">Reject</button>
+      </div>`;
+}
+
+function eventDetailCard(event) {
+  const org = orgOf(event);
+  const [venue, ...roomParts] = event.venue.split(', ');
+  const details = [
+    ['Organization', org.name], ['Course', org.course], ['Category', event.category],
+    ['Date', event.date], ['Time', event.time], ['Venue', venue],
+    ['Room', roomParts.join(', ') || 'None'], ['Capacity', event.capacity],
+  ].map(([label, value]) => `<div class="detail"><p class="text-small">${label}</p><b>${value}</b></div>`).join('');
+
+  const review = reviewLabel(event);
+  const head = `
+    <div class="row spread">
+      <h3>${event.title}</h3>
+      <div class="row">
+        ${badge(review, statusTone(review))}${event.cancelled ? badge('Cancelled', 'bad') : ''}
+      </div>
+    </div>
+    <p class="text-small">${org.name} · ${event.date} · ${event.time} · ${event.venue}</p>
+    ${reviewActions(event)}`;
+  const body = `
+    ${event.image ? `<img class="event-cover full" alt="Event cover" src="${event.image}">` : ''}
+    <h3>About</h3>
+    <p>${event.description || 'No description.'}</p>
+    <div class="grid details-grid">${details}</div>`;
+  return collapsible('event-' + event.id, head, body, 'card mt-sm org-card event-approval');
+}
+
+function adminEventApprovals() {
+  const rank = (event) => (event.status === 'Pending review' ? (event.revision ? 1 : 0) : 2);
+  const reviewable = events
+    .filter((event) => event.status !== 'Archived')
+    .reverse()
+    .sort((a, b) => rank(a) - rank(b));
+  const waiting = reviewable.filter((event) => event.status === 'Pending review' && !event.revision).length;
+
+  return `<p>${waiting} event${waiting === 1 ? '' : 's'} waiting for your review.</p>
+    ${reviewable.map(eventDetailCard).join('')}`;
+}
+
+function setEventStatus(eventId, status) {
+  const event = findEvent(eventId);
+  event.status = status;
+  event.revision = status === 'Pending review';
+  persist(backend.update('events', String(event.id), { status, revision: event.revision }));
+
+  const messages = {
+    'Live': `Good news! “${event.title}” was approved and is now live.`,
+    'Pending review': `“${event.title}” is on hold. Please revise it and submit it again.`,
+    'Rejected': `“${event.title}” was rejected by the admin.`,
+  };
+  notify(event.orgId, messages[status], 'reviewUpdates', { page: 'events', ref: 'event-' + event.id });
+  toast(`Event ${status === 'Live' ? 'approved' : status === 'Rejected' ? 'rejected' : 'put on hold'}`);
+  render();
+}
+
+function adminUsers() {
+  const tableFor = (role) => dataTable(
+    ['Name', 'Email', 'Status'],
+    userDirectory
+      .filter((user) => user.role === role)
+      .map((user) => [user.name, user.email, badge(user.status, user.status === 'Active' ? 'ok' : '')])
+  );
+  return `
+    <h3>Student Accounts</h3>${tableFor('Student')}
+    <h3 class="mt-lg">Organization Accounts</h3>${tableFor('Organization')}`;
+}
+
+function setReportOrg(name) {
+  state.reportOrg = name;
+  render();
+}
+
+function adminReports() {
+  const archived = isArchiveTab('reports');
+  const orgNames = [...new Set(organizations.filter((org) => org.status === 'Approved').map((org) => org.name))];
+  if (state.reportOrg !== 'All' && !orgNames.includes(state.reportOrg)) state.reportOrg = 'All';
+  const orgOptions = ['All', ...orgNames].map((name) =>
+    `<option value="${name}" ${name === state.reportOrg ? 'selected' : ''}>${name === 'All' ? 'All organizations' : name}</option>`).join('');
+  const list = events.filter((event) =>
+    (event.status === 'Archived') === archived && (state.reportOrg === 'All' || orgOf(event).name === state.reportOrg));
+  const eventIds = list.map((event) => event.id);
+  const relevant = registrations.filter((r) => eventIds.includes(r.eventId));
+  const checkedIn = relevant.filter((r) => r.status === 'Checked in').length;
+  const maxCount = Math.max(1, ...list.map((event) => registrationCount(event.id)));
+  const bars = list.map((event) => barRow(event.title, registrationCount(event.id), maxCount)).join('');
+
+  return `
+    ${tabButtons('reports', [['active', 'Active'], ['archive', 'Archive']])}
+    <div class="row mt-sm">
+      <select id="report-org" class="grow" onchange="setReportOrg(this.value)">${orgOptions}</select>
+    </div>
+    <div class="grid">
+      ${statCard(relevant.length, 'Total registrations')}
+      ${statCard(checkedIn, 'Checked in')}
+      ${statCard(list.length, 'Events')}
+    </div>
+    <div class="card"><h3>Registrations Per Event</h3>${bars || '<p>Nothing here yet.</p>'}</div>
+    <div class="mt-md">
+      <button class="btn" onclick="exportReportPdf(${archived})">Download Report (PDF)</button>
+    </div>`;
+}
+
+function adminProfile() {
+  const user = state.user;
+  return profilePage('Super admin', [['Name', user.name], ['Role', 'Super admin'], ['Email', user.email]]);
+}
+
+function adminSettings() {
+  return [
+    settingsSection('Notifications', 'Choose what we tell you about.', [
+      settingRow('newSubmissions', 'New event approvals', 'When an organization submits or resubmits an event.'),
+      settingRow('newOrgSignups', 'New organization sign-ups', 'When an organization asks to join.'),
+      settingRow('dailySummary', 'Daily summary email', 'One email each morning with everything waiting for review.'),
+      settingRow('emailNotifications', 'Email notifications', 'Also send these to your admin email.'),
+    ]),
+    appearanceSection(), securitySection(), accountSection(),
+  ].join('');
+}
+
+
+function profilePage(roleLabel, details) {
+  const user = state.user;
+  const rows = details.map(([label, value]) =>
+    `<div class="detail"><p class="text-small">${label}</p><b>${value}</b></div>`
+  ).join('');
+
+  return `
+    <div class="card event-row">
+      ${avatar(user, 72)}
+      <div><h2>${user.name}</h2><p>${roleLabel}</p><p>${user.email}</p></div>
+    </div>
+
+    <div class="card mt-sm">
+      <h3>Profile Picture</h3>
+      <label for="photo-input">Choose an image</label>
+      <input id="photo-input" type="file" accept="image/*" onchange="uploadPhoto(this)">
+      ${user.photo ? '<div class="mt-sm"><button class="btn secondary" onclick="removePhoto()">Remove photo</button></div>' : ''}
+    </div>
+
+    <div class="card mt-sm">
+      <h3>Account Details</h3>
+      <div class="grid details-grid">${rows}</div>
+    </div>`;
+}
+
+function removePhoto() {
+  state.user.photo = '';
+  persist(backend.update('users', state.user.uid, { photo: '' }));
+  toast('Profile picture removed');
+  render();
+}
+
+
+function settingRow(key, label, hint) {
+  return `
+    <div class="setting-row">
+      <div><b>${label}</b><p>${hint}</p></div>
+      <label class="switch">
+        <input type="checkbox" ${state.settings[key] ? 'checked' : ''} onchange="toggleSetting('${key}')">
+        <span></span>
+      </label>
+    </div>`;
+}
+
+function settingsSection(title, hint, rows) {
+  return `
+    <section class="card settings-card">
+      <h3>${title}</h3>
+      <p>${hint}</p>
+      <div class="setting-list">${rows.join('')}</div>
+    </section>`;
+}
+
+function appearanceSection() {
+  const buttons = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([value, label]) =>
+    `<button type="button" class="${state.theme === value ? 'on' : ''}" onclick="setTheme('${value}')">${label}</button>`
+  ).join('');
+  return settingsSection('Appearance', 'Pick how the app looks on this device.', [`<div class="tabs narrow">${buttons}</div>`]);
+}
+
+function securitySection() {
+  const dots = '••••••••••';
+  const head = '<h3>Security</h3><p>Your password and sign-in protection.</p>';
+
+  const passwordRow = `
+    <div class="setting-row">
+      <div><b>Password</b><p class="password-dots">${dots}</p></div>
+      <button type="button" class="btn secondary" onclick="toggleOpen('change-password')">Change password</button>
+    </div>`;
+
+  const form = `
+    <div class="collapsible ${openClass('change-password')}" data-open-key="change-password">
+      <div class="collapsible-body"><div class="collapsible-inner"><div class="collapsible-content">
+        <label for="password-old">Current password</label>
+        <input id="password-old" type="password" autocomplete="current-password">
+        <label for="password-new">New password</label>
+        <input id="password-new" type="password" autocomplete="new-password">
+        <label for="password-confirm">Confirm new password</label>
+        <input id="password-confirm" type="password" autocomplete="new-password">
+        <p class="mt-sm">Use at least 8 characters, and don’t reuse a password from another site.</p>
+        <div class="row mt-sm">
+          <button type="button" class="btn" onclick="changePassword()">Update Password</button>
+          <button type="button" class="btn secondary" onclick="toggleOpen('change-password')">Cancel</button>
+        </div>
+        <p class="mt-sm text-small">Forgot your current password?
+          <a class="link" onclick="sendMyResetLink()">Email me a reset link</a></p>
+      </div></div></div>
+    </div>`;
+
+  return collapsible('security', head, passwordRow + form, 'card settings-card');
+}
+
+function accountSection() {
+  const row = `
+    <div class="setting-row">
+      <div><b>Signed in as</b><p>${state.user.email}</p></div>
+      <button class="btn secondary" onclick="logout()">Log out</button>
+    </div>`;
+  return settingsSection('Account', 'Manage this session.', [row]);
+}
+
+function setTheme(theme) {
+  state.theme = theme;
+  if (theme === 'system') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.dataset.theme = theme;
+  render();
+}
+
+function toggleSetting(key) {
+  state.settings[key] = !state.settings[key];
+  persist(backend.update('users', state.user.uid, { settings: state.settings }));
+  toast(state.settings[key] ? 'Turned on' : 'Turned off');
+}
+
+function uploadPhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return toast('Choose an image file');
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const image = new Image();
+    image.onload = () => {
+      const size = 240;
+      const side = Math.min(image.width, image.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      canvas.getContext('2d').drawImage(
+        image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size
+      );
+      state.user.photo = canvas.toDataURL('image/jpeg', 0.85);
+      persist(backend.update('users', state.user.uid, { photo: state.user.photo }));
+      toast('Profile picture updated');
+      render();
+    };
+    image.onerror = () => toast('Could not read that image');
+    image.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function changePassword() {
+  const oldPassword = $('#password-old').value;
+  const newPassword = $('#password-new').value;
+  const confirmation = $('#password-confirm').value;
+
+  if (!oldPassword) return toast('Enter your current password');
+  if (newPassword.length < 8) return toast('Use at least 8 characters for the new password');
+  if (newPassword !== confirmation) return toast('New passwords don’t match');
+
+  try {
+    await backend.changePassword(oldPassword, newPassword);
+  } catch (error) {
+    return toast(/invalid-credential|wrong-password/.test(error.code || '') ? 'Current password is wrong' : friendlyError(error));
+  }
+  state.open['change-password'] = false;
+  toast('Password changed');
+  render();
+}
+
+let comboIndex = -1;
+
+function comboInput() {
+  return $('#signup-2');
+}
+
+function comboMatches(showAll) {
+  const query = comboInput().value.trim().toLowerCase();
+  return showAll || !query ? STUDENT_COURSES : STUDENT_COURSES.filter((course) => course.toLowerCase().includes(query));
+}
+
+function comboOpen(showAll) {
+  const list = $('#course-list');
+  if (!list) return;
+  const matches = comboMatches(showAll);
+  comboIndex = -1;
+  list.innerHTML = matches.length
+    ? matches.map((course) =>
+        `<li role="option" data-course="${course}" onmousedown="comboPick(event)">${course}</li>`).join('')
+    : '<li class="combo-empty">No match. What you type will be used as your course.</li>';
+  list.classList.add('open');
+}
+
+function comboClose() {
+  const list = $('#course-list');
+  if (list) list.classList.remove('open');
+  comboIndex = -1;
+}
+
+function comboToggle() {
+  const list = $('#course-list');
+  if (list && list.classList.contains('open')) return comboClose();
+  comboInput().focus();
+  comboOpen(true);
+}
+
+function comboPick(event) {
+  event.preventDefault();
+  comboInput().value = event.currentTarget.dataset.course;
+  comboClose();
+}
+
+function comboKey(event) {
+  const list = $('#course-list');
+  const items = list ? [...list.querySelectorAll('li[data-course]')] : [];
+  if (event.key === 'Escape') return comboClose();
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!list.classList.contains('open')) return comboOpen(true);
+    if (!items.length) return;
+    comboIndex = (comboIndex + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((item, index) => item.classList.toggle('active', index === comboIndex));
+    items[comboIndex].scrollIntoView({ block: 'nearest' });
+  } else if (event.key === 'Enter' && comboIndex >= 0 && items[comboIndex]) {
+    event.preventDefault();
+    comboInput().value = items[comboIndex].dataset.course;
+    comboClose();
+  }
+}
+
+let clock = { hour: 9, minute: 0, period: 'AM', mode: 'hour' };
+let clockDragging = false;
+
+function openClock() {
+  const [hours24, minutes] = ($('#new-time').value || '09:00').split(':').map(Number);
+  clock = { hour: hours24 % 12 || 12, minute: minutes, period: hours24 >= 12 ? 'PM' : 'AM', mode: 'hour' };
+
+  openModal(`
+    <h3>Select time</h3>
+    <div class="clock-head">
+      <button type="button" id="clock-hour" class="clock-part" onclick="setClockMode('hour')"></button>
+      <span class="clock-colon">:</span>
+      <button type="button" id="clock-minute" class="clock-part" onclick="setClockMode('minute')"></button>
+      <div class="clock-period">
+        <button type="button" id="clock-am" onclick="setClockPeriod('AM')">AM</button>
+        <button type="button" id="clock-pm" onclick="setClockPeriod('PM')">PM</button>
+      </div>
+    </div>
+    <div id="clock-wrap" class="clock-wrap"></div>
+    <p class="center mt-sm text-small" id="clock-hint"></p>
+    <div class="row mt-md" style="justify-content:flex-end">
+      <button type="button" class="btn secondary" onclick="closeModal()">Cancel</button>
+      <button type="button" class="btn" onclick="confirmClock()">OK</button>
+    </div>`);
+
+  const overlay = $('#modal-root .overlay');
+  if (overlay) overlay.removeAttribute('onclick');
+
+  const wrap = $('#clock-wrap');
+  wrap.addEventListener('pointerdown', clockDown);
+  wrap.addEventListener('pointermove', clockMove);
+  wrap.addEventListener('pointerup', clockUp);
+  wrap.addEventListener('pointercancel', clockUp);
+  drawClock();
+}
+
+function setClockMode(mode) {
+  clock.mode = mode;
+  drawClock();
+}
+
+function setClockPeriod(period) {
+  clock.period = period;
+  drawClock();
+}
+
+function drawClock() {
+  const isHour = clock.mode === 'hour';
+  const angle = isHour ? (clock.hour % 12) * 30 : clock.minute * 6;
+  const radians = (angle * Math.PI) / 180;
+  const handX = 120 + 86 * Math.sin(radians);
+  const handY = 120 - 86 * Math.cos(radians);
+
+  const labels = Array.from({ length: 12 }, (_, slot) => {
+    const value = isHour ? (slot === 0 ? 12 : slot) : slot * 5;
+    if (value === (isHour ? clock.hour : clock.minute)) return '';
+    const slotRadians = (slot * 30 * Math.PI) / 180;
+    const x = 120 + 86 * Math.sin(slotRadians);
+    const y = 120 - 86 * Math.cos(slotRadians);
+    return `<text class="clock-label" x="${x}" y="${y}">${isHour ? value : String(value).padStart(2, '0')}</text>`;
+  }).join('');
+
+  const shown = isHour ? clock.hour : String(clock.minute).padStart(2, '0');
+  $('#clock-wrap').innerHTML = `
+    <svg class="clock-svg" viewBox="0 0 240 240">
+      <circle class="clock-face" cx="120" cy="120" r="116"/>
+      <line class="clock-hand" x1="120" y1="120" x2="${handX}" y2="${handY}"/>
+      <circle class="clock-center" cx="120" cy="120" r="4"/>
+      <circle class="clock-knob" cx="${handX}" cy="${handY}" r="19"/>
+      ${labels}
+      <text class="clock-label on" x="${handX}" y="${handY}">${shown}</text>
+    </svg>`;
+
+  $('#clock-hour').textContent = String(clock.hour).padStart(2, '0');
+  $('#clock-minute').textContent = String(clock.minute).padStart(2, '0');
+  $('#clock-hour').classList.toggle('on', isHour);
+  $('#clock-minute').classList.toggle('on', !isHour);
+  $('#clock-am').classList.toggle('on', clock.period === 'AM');
+  $('#clock-pm').classList.toggle('on', clock.period === 'PM');
+  $('#clock-hint').textContent = isHour ? 'Tap or drag on the clock to set the hour.' : 'Now set the minutes.';
+}
+
+function clockPick(event) {
+  const rect = $('#clock-wrap').getBoundingClientRect();
+  const dx = event.clientX - (rect.left + rect.width / 2);
+  const dy = event.clientY - (rect.top + rect.height / 2);
+  const angle = (((Math.atan2(dx, -dy) * 180) / Math.PI) + 360) % 360;
+  if (clock.mode === 'hour') clock.hour = Math.round(angle / 30) % 12 || 12;
+  else clock.minute = Math.round(angle / 6) % 60;
+  drawClock();
+}
+
+function clockDown(event) {
+  clockDragging = true;
+  event.currentTarget.setPointerCapture(event.pointerId);
+  clockPick(event);
+}
+
+function clockMove(event) {
+  if (clockDragging) clockPick(event);
+}
+
+function clockUp() {
+  if (!clockDragging) return;
+  clockDragging = false;
+  if (clock.mode === 'hour') setClockMode('minute');
+}
+
+function confirmClock() {
+  const hours = (clock.hour % 12) + (clock.period === 'PM' ? 12 : 0);
+  const value = `${String(hours).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`;
+  $('#new-time').value = value;
+  $('#new-time-text').textContent = to12Hour(value);
+  closeModal();
+}
+
+let campusMap = null;
+
+function renderMapPage() {
+  return `
+    <h2>Campus Map</h2>
+    <p>Pick a location to zoom in and drop a pin on it. For rooms inside a building, the floor lights up. Drag to rotate, pinch or scroll to zoom.</p>
+
+    <div class="card mt-sm">
+      <div id="campus-map" class="map-canvas"></div>
+      <div class="row mt-sm">
+        <button class="btn secondary" onclick="pickLocation('')">Overview</button>
+        <button class="btn secondary" onclick="campusMap && campusMap.topDown()">Top-down</button>
+        <button class="btn secondary" id="rotate-btn" onclick="campusMap && campusMap.toggleRotate()">Auto-rotate</button>
+      </div>
+    </div>
+
+    <section class="card mt-sm">
+      <h3>Locations</h3>
+      <div id="map-locations" class="location-grid">${renderLocationCards()}</div>
+    </section>
+
+    <section class="card mt-sm" id="map-events">${renderMapEvents()}</section>`;
+}
+
+function renderLocationCards() {
+  return locations.map((place) => `
+    <div class="card location-card ${place.name === state.selectedLocation ? 'active' : ''}" onclick="pickLocation('${place.name}')">
+      <b>${place.name}</b><p>${place.building}</p>
+    </div>`).join('');
+}
+
+function renderMapEvents() {
+  const selected = locations.find((place) => place.name === state.selectedLocation);
+  const shown = selected ? liveEvents().filter((event) => findLocation(event) === selected) : liveEvents();
+
+  const tiles = shown.map((event) => `
+    <div class="map-event">
+      <b>${event.title}</b>
+      <p>${event.date} · ${event.time}</p>
+      <p>${event.venue}</p>
+      ${selected ? '' : `<a class="link" onclick="pickLocation('${(findLocation(event) || {}).name || ''}')">Show on map</a>`}
+    </div>`).join('');
+
+  return `
+    <div class="row spread">
+      <h3>${selected ? 'Events at ' + selected.name : 'All Events'}</h3>
+      ${selected ? '<button class="btn secondary" onclick="pickLocation(\'\')">Show all</button>' : ''}
+    </div>
+    <div class="event-grid">${tiles || '<p>No events here yet.</p>'}</div>`;
+}
+
+function pickLocation(name) {
+  state.selectedLocation = name;
+  const locationGrid = $('#map-locations');
+  const eventsBox = $('#map-events');
+  if (locationGrid) locationGrid.innerHTML = renderLocationCards();
+  if (eventsBox) eventsBox.innerHTML = renderMapEvents();
+  if (campusMap) campusMap.focus(name);
+
+  const mapBox = $('#campus-map');
+  if (name && mapBox) mapBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function showEventOnMap(eventId) {
+  const place = findLocation(findEvent(eventId));
+  state.selectedLocation = place ? place.name : '';
+  navigate(state.user.role, 'map');
+}
+
+function initCampusMap() {
+  const container = $('#campus-map');
+  if (!container) return;
+  if (typeof THREE === 'undefined') {
+    container.innerHTML = '<p class="mt-md">The 3D map could not load. Check your internet connection and refresh.</p>';
+    return;
+  }
+
+  const width = container.clientWidth;
+  const height = container.clientHeight;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 300);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const canvas = renderer.domElement;
+
+  renderer.setSize(width, height);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  canvas.style.touchAction = 'none';
+  container.appendChild(canvas);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa88a, 0.8));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+  sun.position.set(10, 20, 8);
+  sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24 });
+  scene.add(sun);
+
+  const pickables = [];
+  const bodies = {};
+  const tops = {};
+
+  function part(placeId, geometry, color, x, y, z, options = {}) {
+    const material = new THREE.MeshLambertMaterial({ color });
+    if (options.opacity) {
+      material.transparent = true;
+      material.opacity = options.opacity;
+    }
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = !options.flat;
+    mesh.receiveShadow = true;
+    mesh.userData.place = placeId;
+    mesh.userData.baseColor = color;
+    scene.add(mesh);
+    if (placeId) pickables.push(mesh);
+    if (options.body) (bodies[placeId] = bodies[placeId] || []).push(mesh);
+    return mesh;
+  }
+  const box = (id, w, h, d, color, x, y, z, options) =>
+    part(id, new THREE.BoxGeometry(w, h, d), color, x, y, z, options);
+  const post = (id, x, z, postHeight, color = 0xeeeeee) =>
+    part(id, new THREE.CylinderGeometry(0.08, 0.08, postHeight, 8), color, x, postHeight / 2, z);
+  const flatPlane = (w, d) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2);
+
+  function label(text, x, y, z) {
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 256;
+    labelCanvas.height = 48;
+    const context = labelCanvas.getContext('2d');
+    context.fillStyle = 'rgba(27,35,51,.9)';
+    context.fillRect(0, 0, 256, 48);
+    context.fillStyle = '#fff';
+    context.font = 'bold 26px sans-serif';
+    context.textAlign = 'center';
+    context.fillText(text, 128, 33);
+
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(labelCanvas), depthTest: false,
+    }));
+    sprite.scale.set(1.8, 0.34, 1);
+    sprite.position.set(x, y, z);
+    scene.add(sprite);
+  }
+
+  function path(x1, z1, x2, z2, pathWidth = 0.9) {
+    const mesh = part(null, flatPlane(Math.hypot(x2 - x1, z2 - z1), pathWidth), 0xdddad2,
+      (x1 + x2) / 2, 0.02, (z1 + z2) / 2, { flat: true });
+    mesh.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+  }
+
+  function addRoof(id, roof) {
+    const [x, z, w, d] = roof.box;
+    box(id, w, 0.1, d, 0x7fa6cc, x, roof.height, z, { opacity: 0.8 });
+    roof.posts.forEach(([postX, postZ]) => post(id, postX, postZ, roof.height));
+  }
+
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  part(null, flatPlane(44, 44), 0xfffbd0, 0, 0, 0, { flat: true });
+  [[-7.5, -8.5, 6, 6], [8.6, 8.6, 4, 3.4], [-7.3, 9.3, 5.4, 4.6]].forEach(([x, z, w, d]) => {
+    part(null, flatPlane(w, d), 0xa7d46a, x, 0.01, z, { flat: true });
+  });
+  [
+    [-0.8, 11.2, -0.8, 6.0],
+    [-0.8, 10.6, -8.4, 10.6], [-8.4, 10.6, -8.4, 5.5],
+    [-3.4, 6.1, -3.4, 2.4],
+    [3.6, 6.1, 3.6, 5.5], [3.6, 5.5, 6.4, 5.5],
+    [-2.2, -0.4, -2.2, -3.1],
+    [0.8, -4.0, 4.7, -6.4], [4.7, -6.4, 9.0, -6.5],
+  ].forEach(([x1, z1, x2, z2]) => path(x1, z1, x2, z2));
+
+  const builders = {
+    parking(id, place) {
+      const [x, z, w, d] = place.box;
+      const northSouth = d > w;
+      const count = Math.floor((northSouth ? d : w) / 2.2) - 1;
+      const carColors = [0xd64545, 0x3b82c4, 0xf2f2f2, 0x2f2f2f, 0xe2a93b];
+      box(id, w, 0.06, d, 0x9aa0a6, x, 0.03, z, { flat: true, body: true });
+
+      for (let i = -count; i <= count; i++) {
+        const offset = i * 1.1;
+        const color = carColors[Math.floor(random() * carColors.length)];
+        const side = random() < 0.5 ? -1 : 1;
+        if (northSouth) {
+          box(id, w * 0.9, 0.02, 0.05, 0xffffff, x, 0.07, z + offset, { flat: true });
+          box(id, 0.8, 0.3, 0.5, color, x + side * 0.6, 0.2, z + offset + 0.55);
+        } else {
+          box(id, 0.05, 0.02, d * 0.8, 0xffffff, x + offset, 0.07, z, { flat: true });
+          box(id, 0.5, 0.3, 0.8, color, x + offset + 0.55, 0.2, z + side * 0.8);
+        }
+      }
+      tops[id] = 0.4;
+    },
+
+    pe(id, place) {
+      const [x, z, w, d] = place.box;
+      box(id, w, 0.06, d, 0xe9cfa6, x, 0.03, z, { flat: true, body: true });
+      box(id, w * 0.8, 0.02, 0.05, 0xffffff, x, 0.07, z, { flat: true });
+      box(id, 0.05, 0.02, d * 0.8, 0xffffff, x, 0.07, z, { flat: true });
+      if (place.roof) addRoof(id, place.roof);
+      tops[id] = place.roof ? place.roof.height + 0.1 : 0.1;
+    },
+
+    gym(id, place) {
+      const [x, z, w, d] = place.box;
+      const wallHeight = 2;
+      const domeTop = wallHeight + 0.35 + 1.3;
+      box(id, w, wallHeight, d, 0x04699a, x, wallHeight / 2, z, { body: true });
+      box(id, w + 0.04, 0.4, d + 0.04, 0xe3eef8, x, 0.9, z, { flat: true });
+      box(id, 1.8, 1.5, 0.5, 0x0a85b8, x, 0.75, z + d / 2 + 0.2, { body: true });
+      part(id, new THREE.CylinderGeometry(1.3, 1.3, 0.35, 24), 0x04699a, x, wallHeight + 0.17, z, { body: true });
+      part(id, new THREE.SphereGeometry(1.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+        0x0a78b4, x, wallHeight + 0.35, z, { body: true });
+      part(id, new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), 0xdddddd, x, domeTop + 0.45, z);
+      box(id, 0.4, 0.22, 0.03, 0xd64545, x + 0.22, domeTop + 0.75, z, { flat: true });
+      tops[id] = domeTop + 0.9;
+    },
+
+    tower(id, place) {
+      const [x, z, w, d] = place.box;
+      const wallFloors = place.rooftop ? place.floors - 1 : place.floors;
+      const wallHeight = wallFloors * FLOOR_HEIGHT;
+      box(id, w, wallHeight, d, 0x2a6aa0, x, wallHeight / 2, z, { body: true });
+      for (let floor = 0; floor < wallFloors; floor++) {
+        box(id, w + 0.04, 0.38, d + 0.04, 0xe3eef8, x, floor * FLOOR_HEIGHT + 0.5, z, { flat: true });
+      }
+      tops[id] = wallHeight;
+
+      if (place.rooftop) {
+        const roofY = wallHeight + FLOOR_HEIGHT;
+        box(id, w + 0.1, 0.08, d + 0.1, 0x1f4f7a, x, wallHeight + 0.04, z, { flat: true, body: true });
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) =>
+          post(id, x + sx * (w / 2 - 0.15), z + sz * (d / 2 - 0.15), roofY));
+        box(id, w + 0.5, 0.1, d + 0.5, 0x9fb8d0, x, roofY + 0.05, z, { opacity: 0.9 });
+        tops[id] = roofY + 0.1;
+      }
+    },
+
+    gazebo(id, place) {
+      const [x, z, w, d] = place.box;
+      box(id, w, 0.1, d, 0xc9a66b, x, 0.05, z, { flat: true, body: true });
+      for (let i = 0; i < 4; i++) {
+        const postZ = z - d / 2 + 0.15 + (i * (d - 0.3)) / 3;
+        post(id, x - w / 2 + 0.15, postZ, 1.5, 0xf4efe6);
+        post(id, x + w / 2 - 0.15, postZ, 1.5, 0xf4efe6);
+      }
+      box(id, w + 0.3, 0.12, d + 0.3, 0x9b3d2e, x, 1.56, z, { body: true });
+      tops[id] = 1.62;
+    },
+
+    court(id, place) {
+      const [x, z, w, d] = place.box;
+      const line = (lineW, lineD, lineX, lineZ) => box(id, lineW, 0.02, lineD, 0xffffff, lineX, 0.09, lineZ, { flat: true });
+      box(id, w, 0.08, d, 0x6f86e8, x, 0.04, z, { flat: true, body: true });
+      line(w - 0.2, 0.05, x, z - d / 2 + 0.1);
+      line(w - 0.2, 0.05, x, z + d / 2 - 0.1);
+      line(0.05, d - 0.2, x - w / 2 + 0.1, z);
+      line(0.05, d - 0.2, x + w / 2 - 0.1, z);
+      line(w - 0.2, 0.05, x, z);
+      [-1, 1].forEach((side) => {
+        const hoopZ = z + side * (d / 2 - 0.35);
+        post(id, x, hoopZ, 1.2, 0x555555);
+        box(id, 0.8, 0.5, 0.04, 0xffffff, x, 1.2, hoopZ - side * 0.05);
+        part(id, new THREE.TorusGeometry(0.15, 0.02, 8, 16).rotateX(Math.PI / 2), 0xff7043, x, 1.0, hoopZ - side * 0.25);
+      });
+      tops[id] = 1.4;
+    },
+
+    chess(id, place) {
+      const [x, z, w, d] = place.box;
+      box(id, w, 0.06, d, 0xcfd6dd, x, 0.03, z, { flat: true, body: true });
+      [-1, 0, 1].forEach((column) => [-1, 1].forEach((row) => {
+        const tableX = x + column * 1.05;
+        const tableZ = z + row * 0.8;
+        box(id, 0.55, 0.3, 0.55, 0xf0e6d0, tableX, 0.21, tableZ);
+        box(id, 0.25, 0.2, 0.25, 0x5b4636, tableX - 0.5, 0.16, tableZ);
+        box(id, 0.25, 0.2, 0.25, 0x5b4636, tableX + 0.5, 0.16, tableZ);
+      }));
+      addRoof(id, place.roof);
+      tops[id] = place.roof.height + 0.1;
+    },
+
+    admission(id, place) {
+      const buildingHeight = 3 * FLOOR_HEIGHT;
+      place.buildings.forEach(([x, z, w, d]) => {
+        box(id, w, buildingHeight, d, 0x2a6aa0, x, buildingHeight / 2, z, { body: true });
+        for (let floor = 0; floor < 3; floor++) {
+          box(id, w + 0.04, 0.38, d + 0.04, 0xe3eef8, x, floor * FLOOR_HEIGHT + 0.5, z, { flat: true });
+        }
+        label('Admission', x, buildingHeight + 0.5, z);
+      });
+      tops[id] = buildingHeight;
+    },
+
+    plaza(id, place) {
+      const [x, z, w, d] = place.box;
+      const roofHeight = 3.3;
+      box(id, w, 0.05, d, 0xdcd6c8, x, 0.025, z, { flat: true, body: true });
+      box(id, w + 0.5, 0.12, d + 0.5, 0xbcd3ea, x, roofHeight, z, { opacity: 0.55 });
+      [-4.1, -0.4, 2.4, 6.1].forEach((columnX) => {
+        post(id, columnX, z - d / 2 + 0.1, roofHeight);
+        post(id, columnX, z + d / 2 - 0.1, roofHeight);
+      });
+      tops[id] = roofHeight + 0.1;
+    },
+
+    backgate(id, place) {
+      const [x, z, , d] = place.box;
+      box(id, 0.9, 1.1, 0.9, 0xf0f0f0, x + 0.3, 0.55, z - d / 2 - 0.6, { body: true });
+      box(id, 1.1, 0.1, 1.1, 0x2a6aa0, x + 0.3, 1.15, z - d / 2 - 0.6, { body: true });
+      post(id, x - 0.6, z - d / 2 + 0.1, 1.6);
+      post(id, x - 0.6, z + d / 2 - 0.1, 1.6);
+      box(id, 0.15, 0.15, d, 0x2a6aa0, x - 0.6, 1.6, z, { body: true });
+      tops[id] = 1.8;
+    },
+
+    entrance(id, place) {
+      const [x, z, w] = place.box;
+      post(id, x - w / 2, z, 1.7);
+      post(id, x + w / 2, z, 1.7);
+      box(id, w + 0.4, 0.2, 0.3, 0x2a6aa0, x, 1.7, z, { body: true });
+      box(id, 3.2, 0.8, 1, 0xf0ece4, -3.35, 0.4, z);
+      box(id, 6.7, 0.8, 1, 0xf0ece4, 3.42, 0.4, z);
+      tops[id] = 1.9;
+    },
+  };
+
+  Object.entries(campusPlaces).forEach(([id, place]) => {
+    builders[place.kind](id, place);
+    if (place.kind !== 'admission') label(place.label, place.box[0], tops[id] + 0.45, place.box[1]);
+  });
+
+  const footprints = Object.values(campusPlaces).map((place) => place.box);
+  for (let i = 0; i < 70; i++) {
+    const x = random() * 24 - 12;
+    const z = random() * 25 - 12;
+    const blocked = footprints.some(([bx, bz, w, d]) => Math.abs(bx - x) < w / 2 + 0.8 && Math.abs(bz - z) < d / 2 + 0.8);
+    if (blocked) continue;
+    part(null, new THREE.CylinderGeometry(0.08, 0.1, 0.5), 0x6b4a2b, x, 0.25, z);
+    part(null, new THREE.SphereGeometry(0.5, 12, 10), 0x2e7d32, x, 0.85, z);
+  }
+
+  const floorMarker = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshLambertMaterial({ color: 0xffb020, transparent: true, opacity: 0.85 })
+  );
+  floorMarker.visible = false;
+  scene.add(floorMarker);
+
+  const red = new THREE.MeshLambertMaterial({ color: 0xe53935 });
+  const pinHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), red);
+  pinHead.position.y = 0.5;
+  const pin = new THREE.Group();
+  pin.add(new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 16).rotateX(Math.PI), red), pinHead);
+  pin.visible = false;
+  scene.add(pin);
+
+  const view = { theta: 0.8, phi: 1.2, radius: 44, tx: 0, tz: 0 };
+  const goal = { theta: 0.8, phi: 1, radius: 34, tx: 0, tz: 0 };
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  let autoRotate = false;
+
+  const pointers = new Map();
+  let dragDistance = 0;
+  let lastPinchGap = 0;
+
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    dragDistance = 0;
+    lastPinchGap = 0;
+  };
+
+  canvas.onpointermove = (e) => {
+    const previous = pointers.get(e.pointerId);
+    if (!previous) return;
+    const current = [e.clientX, e.clientY];
+
+    if (pointers.size === 1) {
+      goal.theta -= (current[0] - previous[0]) * 0.008;
+      goal.phi = clamp(goal.phi - (current[1] - previous[1]) * 0.008, 0.05, 1.45);
+      dragDistance += Math.abs(current[0] - previous[0]) + Math.abs(current[1] - previous[1]);
+    }
+    pointers.set(e.pointerId, current);
+
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const gap = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (lastPinchGap) goal.radius = clamp(goal.radius * lastPinchGap / gap, 7, 48);
+      lastPinchGap = gap;
+      dragDistance = 99;
+    }
+  };
+
+  canvas.onpointerup = canvas.onpointercancel = (e) => {
+    pointers.delete(e.pointerId);
+    lastPinchGap = 0;
+    const wasTap = e.type === 'pointerup' && dragDistance < 6;
+    if (!wasTap) return;
+
+    const bounds = canvas.getBoundingClientRect();
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(
+      ((e.clientX - bounds.left) / bounds.width) * 2 - 1,
+      -((e.clientY - bounds.top) / bounds.height) * 2 + 1
+    ), camera);
+    const hit = raycaster.intersectObjects(pickables)[0];
+    if (!hit) return;
+    const entry = locations.find((item) => item.place === hit.object.userData.place);
+    if (entry) pickLocation(entry.name);
+  };
+
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    goal.radius = clamp(goal.radius * (1 + e.deltaY * 0.001), 7, 48);
+  };
+
+  window.onresize = () => {
+    const newWidth = container.clientWidth;
+    if (!newWidth) return;
+    renderer.setSize(newWidth, container.clientHeight);
+    camera.aspect = newWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+  };
+
+  campusMap = {
+    focus(name) {
+      Object.values(bodies).flat().forEach((mesh) => mesh.material.color.setHex(mesh.userData.baseColor));
+      floorMarker.visible = false;
+      const entry = locations.find((item) => item.name === name);
+
+      if (!entry) {
+        pin.visible = false;
+        Object.assign(goal, { tx: 0, tz: 0, radius: 34, phi: 1 });
+        return;
+      }
+
+      const [x, z, w, d] = campusPlaces[entry.place].box;
+      if (entry.floor) {
+        floorMarker.scale.set(w + 0.1, FLOOR_HEIGHT - 0.1, d + 0.1);
+        floorMarker.position.set(x, (entry.floor - 0.5) * FLOOR_HEIGHT, z);
+        floorMarker.visible = true;
+      } else {
+        (bodies[entry.place] || []).forEach((mesh) => mesh.material.color.setHex(0xffb020));
+      }
+      pin.position.set(x, tops[entry.place] + 1.2, z);
+      pin.visible = true;
+      Object.assign(goal, { tx: x, tz: z, radius: Math.max(9, Math.max(w, d) * 1.1 + 5), phi: 0.9 });
+    },
+    topDown() {
+      Object.assign(goal, { phi: 0.05, radius: 38, tx: 0, tz: 0 });
+    },
+    toggleRotate() {
+      autoRotate = !autoRotate;
+      $('#rotate-btn').textContent = autoRotate ? 'Stop rotating' : 'Auto-rotate';
+    },
+  };
+  campusMap.focus(state.selectedLocation);
+
+  (function animate() {
+    if (!document.body.contains(canvas)) return;
+    requestAnimationFrame(animate);
+
+    if (autoRotate) goal.theta += 0.004;
+    for (const key in view) view[key] += (goal[key] - view[key]) * 0.12;
+    pin.rotation.y += 0.03;
+
+    camera.position.set(
+      view.tx + view.radius * Math.sin(view.phi) * Math.sin(view.theta),
+      view.radius * Math.cos(view.phi),
+      view.tz + view.radius * Math.sin(view.phi) * Math.cos(view.theta)
+    );
+    camera.lookAt(view.tx, 0.5, view.tz);
+    renderer.render(scene, camera);
+  })();
+}
+
+
+const pages = {
+  student: {
+    home: studentHome, explore: studentExplore, my: studentMyEvents, calendar: studentCalendar,
+    notifications: notificationsPage, map: renderMapPage, profile: studentProfile, settings: studentSettings,
+  },
+  org: {
+    home: orgDashboard, events: orgMyEvents, create: orgCreateEvent, attendees: orgAttendees,
+    analytics: orgAnalytics, notifications: notificationsPage, map: renderMapPage,
+    profile: orgProfile, settings: orgSettings,
+  },
+  admin: {
+    home: adminDashboard, organizations: adminOrganizations, events: adminEventApprovals,
+    users: adminUsers, reports: adminReports, notifications: notificationsPage, map: renderMapPage,
+    profile: adminProfile, settings: adminSettings,
+  },
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
