@@ -45,10 +45,10 @@ function to12Hour(value) {
 const DEMO_ACCOUNTS = [
   {
     role: 'student',
-    email: `bautista.123456${EMAIL_DOMAIN}`,
+    email: `demo.student${EMAIL_DOMAIN}`,
     password: 'student123',
-    name: 'Criz Bautista',
-    studentId: '02000123456',
+    name: 'Demo Student',
+    studentId: '00000000000',
     course: 'BS in Computer Science',
   },
   {
@@ -370,7 +370,7 @@ function friendlyError(error) {
   if (/network/.test(code)) return 'No internet connection. Check your connection and try again.';
   if (/operation-not-allowed/.test(code)) return 'Email/Password sign-in is not turned on in Firebase.';
   if (/permission-denied/.test(code)) return 'Firebase blocked this action. Check the Firestore rules.';
-  if (/weak-password/.test(code)) return 'That password is too weak.';
+  if (/weak-password|password-does-not-meet/.test(code)) return 'That password is too weak. Follow the password rules shown.';
   return (error && error.message) || 'Something went wrong.';
 }
 
@@ -380,6 +380,26 @@ function reportError(error) {
 }
 
 const persist = (promise) => Promise.resolve(promise).catch(reportError);
+
+const PASSWORD_RULES = [
+  ['At least 8 characters', (pw) => pw.length >= 8],
+  ['An uppercase letter (A-Z)', (pw) => /[A-Z]/.test(pw)],
+  ['A lowercase letter (a-z)', (pw) => /[a-z]/.test(pw)],
+  ['A number (0-9)', (pw) => /[0-9]/.test(pw)],
+];
+const passwordProblem = (pw) => {
+  const missing = PASSWORD_RULES.filter(([, test]) => !test(pw)).map(([label]) => label.toLowerCase());
+  return missing.length ? 'Password needs: ' + missing.join(', ') + '.' : '';
+};
+const passwordRulesHtml = () => '<ul class="pw-rules">' +
+  PASSWORD_RULES.map(([label]) => `<li>${label}</li>`).join('') + '</ul>';
+document.addEventListener('input', (event) => {
+  const input = event.target;
+  if (!input || !input.matches || !input.matches('input[data-rules]')) return;
+  const box = (input.closest('.pw-wrap') || input).nextElementSibling;
+  if (!box || !box.classList.contains('pw-rules')) return;
+  [...box.children].forEach((item, i) => item.classList.toggle('ok', PASSWORD_RULES[i][1](input.value)));
+});
 
 const isDemoEmail = (email) => DEMO_ACCOUNTS.some((account) => account.email === email);
 const validEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -1166,6 +1186,8 @@ function signupField([label, type], index) {
                     oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 11)">`;
   } else if (type === 'select') {
     input = `<select id="${id}">${COURSES.map((course) => `<option>${course}</option>`).join('')}</select>`;
+  } else if (type === 'password' && label === 'Password') {
+    input = `<input id="${id}" type="password" autocomplete="new-password" data-rules="1">${passwordRulesHtml()}`;
   } else {
     input = `<input id="${id}" type="${type}"` +
       (type === 'email' ? ` placeholder="surname.123456${EMAIL_DOMAIN}"` : '') +
@@ -1211,7 +1233,7 @@ async function handleSignup(event) {
   const confirmation = values[values.length - 1];
 
   if (values.some((value) => !value)) return showError('Please fill in every field.');
-  if (password.length < 8) return showError('Password needs at least 8 characters.');
+  if (passwordProblem(password)) return showError(passwordProblem(password));
   if (password !== confirmation) return showError('Passwords don’t match.');
 
   let email;
@@ -2321,7 +2343,7 @@ function securitySection() {
         <label for="password-old">Current password</label>
         <input id="password-old" type="password" autocomplete="current-password">
         <label for="password-new">New password</label>
-        <input id="password-new" type="password" autocomplete="new-password">
+        <input id="password-new" type="password" autocomplete="new-password" data-rules="1">${passwordRulesHtml()}
         <label for="password-confirm">Confirm new password</label>
         <input id="password-confirm" type="password" autocomplete="new-password">
         <p class="mt-sm">Use at least 8 characters, and don’t reuse a password from another site.</p>
@@ -2392,7 +2414,7 @@ async function changePassword() {
   const confirmation = $('#password-confirm').value;
 
   if (!oldPassword) return toast('Enter your current password');
-  if (newPassword.length < 8) return toast('Use at least 8 characters for the new password');
+  if (passwordProblem(newPassword)) return toast(passwordProblem(newPassword));
   if (newPassword !== confirmation) return toast('New passwords don’t match');
 
   try {
