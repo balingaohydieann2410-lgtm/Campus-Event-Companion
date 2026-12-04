@@ -54,7 +54,7 @@ const DEMO_ACCOUNTS = [
   {
     role: 'org',
     email: `org${EMAIL_DOMAIN}`,
-    password: 'Org123',
+    password: 'Org123456',
     accessKey: 'ORG-ALPHA',
     name: 'ALPHA',
     course: 'BS in Computer Science',
