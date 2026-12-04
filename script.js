@@ -45,16 +45,16 @@ function to12Hour(value) {
 const DEMO_ACCOUNTS = [
   {
     role: 'student',
-    email: `bautista.123456${EMAIL_DOMAIN}`,
+    email: `demo.student${EMAIL_DOMAIN}`,
     password: 'student123',
-    name: 'Hyds Bautista',
-    studentId: '406812',
+    name: 'Demo Student',
+    studentId: '00000000000',
     course: 'BS in Computer Science',
   },
   {
     role: 'org',
-    email: `alpha${EMAIL_DOMAIN}`,
-    password: 'Org040506',
+    email: `org${EMAIL_DOMAIN}`,
+    password: 'org123',
     accessKey: 'ORG-ALPHA',
     name: 'ALPHA',
     course: 'BS in Computer Science',
@@ -277,7 +277,8 @@ function createLocalBackend() {
   const collection = (name) => (store[name] = store[name] || new Map());
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const fail = (code) => Object.assign(new Error(code), { code });
-  const person = () => (current ? { uid: current.uid, email: current.email } : null);
+  const person = () => (current ? { uid: current.uid, email: current.email, verified: current.verified } : null);
+  const sent = [];
   const fireAuth = () => authCallbacks.forEach((callback) => callback(person()));
 
   function emit(name) {
@@ -303,7 +304,7 @@ function createLocalBackend() {
     },
     async signUp(email, password) {
       if (authUsers.has(email)) throw fail('auth/email-already-in-use');
-      current = { uid: 'local-' + (++uidCounter), email, password };
+      current = { uid: 'local-' + (++uidCounter), email, password, verified: false };
       authUsers.set(email, current);
       fireAuth();
       return person();
@@ -312,6 +313,13 @@ function createLocalBackend() {
       current = null;
       fireAuth();
     },
+    sent,
+    verifyEmail(email) { const found = authUsers.get(email); if (found) found.verified = true; },
+    async sendVerification() {
+      if (!current) throw fail('auth/requires-recent-login');
+      sent.push({ type: 'verify', to: current.email });
+    },
+    async sendReset(email) { sent.push({ type: 'reset', to: email }); },
     async deleteUser() {
       if (current) authUsers.delete(current.email);
       current = null;
@@ -372,6 +380,9 @@ function reportError(error) {
 }
 
 const persist = (promise) => Promise.resolve(promise).catch(reportError);
+
+const isDemoEmail = (email) => DEMO_ACCOUNTS.some((account) => account.email === email);
+const validEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 function renderLoading(text) {
   $('#app').innerHTML = `<div class="loading-screen"><div class="spinner"></div><p>${text}</p></div>`;
@@ -522,6 +533,12 @@ async function handleAuthChange(authUser) {
   }
   bootDone = true;
   if (state.user) return;
+
+  if (!authUser.verified && !isDemoEmail(authUser.email)) {
+    await backend.signOut();
+    renderLogin();
+    return;
+  }
 
   authBusy = true;
   try {
@@ -945,9 +962,11 @@ function renderLogin() {
                         <input id="login-key" placeholder="${extraLabel}">` : ''}
         <label for="login-password">Password</label>
         <input id="login-password" type="password" autocomplete="current-password" placeholder="Password">
+        <p class="forgot"><a class="link" onclick="openForgotPassword()">Forgot password?</a></p>
 
         <div class="form-error" id="form-error" role="alert"></div>
         <button class="btn">Log in</button>
+        <div id="resend-box"></div>
 
         <div class="demo-accounts">Demo accounts, tap to fill:<br>${demoLinks}</div>
         ${state.authTab !== 'admin'
@@ -993,6 +1012,8 @@ async function handleLogin(event) {
   if (!email || !password) return showError('Enter your email and password.');
   if (button) button.disabled = true;
   showError('');
+  const resendBox = $('#resend-box');
+  if (resendBox) resendBox.innerHTML = '';
   authBusy = true;
 
   try {
@@ -1004,6 +1025,14 @@ async function handleLogin(event) {
       if (!demo || !/invalid-credential|user-not-found|invalid-login/.test(error.code || '')) throw error;
       authUser = await backend.signUp(email, password);
       await backend.set('users', authUser.uid, demoProfile(demo));
+    }
+
+    if (!authUser.verified && !isDemoEmail(email)) {
+      await backend.signOut();
+      showError('Please verify your email first. We sent a link to your inbox when you signed up. Check Spam too.');
+      const box = $('#resend-box');
+      if (box) box.innerHTML = '<button type="button" class="btn secondary" onclick="resendVerification()">Resend verification email</button>';
+      return;
     }
 
     const profile = await backend.get('users', authUser.uid);
@@ -1028,6 +1057,68 @@ async function handleLogin(event) {
   }
 }
 
+async function resendVerification() {
+  const email = ($('#login-email') || { value: '' }).value.trim().toLowerCase();
+  const password = ($('#login-password') || { value: '' }).value;
+  if (!email || !password) return toast('Enter your email and password first');
+  authBusy = true;
+  try {
+    const authUser = await backend.signIn(email, password);
+    if (authUser.verified) {
+      toast('Your email is already verified. You can log in.');
+    } else {
+      await backend.sendVerification();
+      toast('Verification email sent to ' + email);
+    }
+    await backend.signOut();
+  } catch (error) {
+    toast(friendlyError(error));
+  } finally {
+    authBusy = false;
+  }
+}
+
+function openForgotPassword() {
+  const typed = ($('#login-email') || { value: '' }).value.trim();
+  openModal(`
+    <h2>Reset your password</h2>
+    <p>Enter your account email. We’ll send you a link to choose a new password.</p>
+    <label for="reset-email">Email</label>
+    <input id="reset-email" type="email" autocomplete="email" value="${typed}">
+    <div class="form-error" id="reset-error" role="alert"></div>
+    <div class="row mt-md">
+      <button class="btn" id="reset-send" onclick="sendResetLink()">Send reset link</button>
+      <button class="btn secondary" onclick="closeModal()">Cancel</button>
+    </div>`);
+}
+
+async function sendResetLink() {
+  const email = $('#reset-email').value.trim().toLowerCase();
+  const error = $('#reset-error');
+  if (!validEmail(email)) { error.textContent = 'Enter a valid email address.'; return; }
+  $('#reset-send').disabled = true;
+  try {
+    await backend.sendReset(email);
+    openModal(`
+      <h2>Check your email</h2>
+      <p>If <b>${email}</b> has an account, a password reset link is on its way. Open it to choose a new password.</p>
+      <p class="mt-sm text-small">Can’t find it? Check your Spam or Junk folder.</p>
+      <div class="mt-md"><button class="btn" onclick="closeModal()">OK</button></div>`);
+  } catch (failure) {
+    error.textContent = friendlyError(failure);
+    $('#reset-send').disabled = false;
+  }
+}
+
+async function sendMyResetLink() {
+  try {
+    await backend.sendReset(state.user.email);
+    toast('Reset link sent to ' + state.user.email);
+  } catch (error) {
+    toast(friendlyError(error));
+  }
+}
+
 async function logout() {
   const uid = state.user && state.user.uid;
   stopSession();
@@ -1044,11 +1135,12 @@ async function logout() {
 
 const SIGNUP_FIELDS = {
   student: [
-    ['Full Name', 'text'], ['Student ID', 'text'], ['Course', 'course'],
+    ['Full Name', 'text'], ['Student ID', 'studentid'], ['Course', 'course'],
     ['School Email', 'email'], ['Password', 'password'], ['Confirm Password', 'password'],
   ],
   org: [
-    ['Organization Name', 'text'], ['Organization ID', 'text'], ['Course the organization is for', 'select'],
+    ['Organization Name', 'text'], ['Organization ID', 'text'], ['Organization Email', 'email'],
+    ['Course the organization is for', 'select'],
     ['Description', 'textarea'], ['Number of Members', 'number'],
     ['Password', 'password'], ['Confirm Password', 'password'],
   ],
@@ -1069,6 +1161,9 @@ function signupField([label, type], index) {
                 onmousedown="event.preventDefault()" onclick="comboToggle()">&#9662;</button>
         <ul id="course-list" class="combo-list" role="listbox"></ul>
       </div>`;
+  } else if (type === 'studentid') {
+    input = `<input id="${id}" inputmode="numeric" autocomplete="off" placeholder="11-digit student ID"
+                    oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 11)">`;
   } else if (type === 'select') {
     input = `<select id="${id}">${COURSES.map((course) => `<option>${course}</option>`).join('')}</select>`;
   } else {
@@ -1124,8 +1219,9 @@ async function handleSignup(event) {
   let organization = null;
 
   if (isOrg) {
-    const [name, orgId, course, description, members] = values;
-    email = name.toLowerCase().replace(/[^a-z0-9]/g, '') + EMAIL_DOMAIN;
+    const [name, orgId, orgEmail, course, description, members] = values;
+    email = orgEmail.toLowerCase();
+    if (!validEmail(email)) return showError('Enter a valid organization email. We will send a verification link to it.');
     if (!(Number(members) > 0)) return showError('Enter how many members you have.');
     profile = {
       role: 'org', accessKey: orgId, course, name: escapeHtml(name),
@@ -1138,6 +1234,7 @@ async function handleSignup(event) {
   } else {
     const [name, studentId, course, rawEmail] = values;
     email = rawEmail.toLowerCase();
+    if (!/^\d{11}$/.test(studentId)) return showError('Student ID must be exactly 11 digits.');
     if (!email.endsWith(EMAIL_DOMAIN)) return showError(`Use your school email ending in ${EMAIL_DOMAIN}.`);
     profile = { role: 'student', name: escapeHtml(name), studentId: escapeHtml(studentId), course: escapeHtml(course) };
   }
@@ -1149,6 +1246,7 @@ async function handleSignup(event) {
   showError('');
   authBusy = true;
   let created = null;
+  let verificationFailed = false;
 
   try {
     try {
@@ -1174,6 +1272,12 @@ async function handleSignup(event) {
     } else {
       notify(email, 'Welcome to Campus Event Companion.', null, { page: 'home' });
     }
+    try {
+      await backend.sendVerification();
+    } catch (mailError) {
+      console.error('Could not send verification email', mailError);
+      verificationFailed = true;
+    }
     await new Promise((resolve) => setTimeout(resolve, 150));
     await backend.signOut();
     created = null;
@@ -1190,18 +1294,45 @@ async function handleSignup(event) {
   state.authMode = 'login';
   renderLogin();
   $('#login-email').value = email;
+  if (isOrg) $('#login-key').value = profile.accessKey;
 
-  if (isOrg) {
-    $('#login-key').value = profile.accessKey;
-    openModal(`
-      <h2>Account created</h2>
-      <p>Your login email is <b>${email}</b>.</p>
-      <p class="mt-sm">An admin needs to approve your organization before you can log in.</p>
-      <div class="mt-md"><button class="btn" onclick="closeModal()">OK</button></div>`);
-  } else {
-    toast('Account created. Log in with your new password.');
-  }
+  openModal(`
+    <h2>Check your email</h2>
+    <p>${verificationFailed
+      ? `Your account was created, but we couldn’t send the verification email to <b>${email}</b>. Log in and tap “Resend verification email”.`
+      : `We sent a verification link to <b>${email}</b>. Open it first, then log in.`}</p>
+    <p class="mt-sm text-small">Can’t find it? Check your Spam or Junk folder.</p>
+    ${isOrg ? '<p class="mt-sm">After you verify, an admin still needs to approve your organization before you can log in.</p>' : ''}
+    <div class="mt-md"><button class="btn" onclick="closeModal()">OK</button></div>`);
 }
+
+const EYE_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.06-5.94M9.9 4.24A10.9 10.9 0 0 1 12 4c7 0 11 7 11 7a19.9 19.9 0 0 1-3.17 4.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
+
+function addPasswordEyes(root) {
+  (root || document).querySelectorAll('input[type="password"]').forEach((input) => {
+    if (input.parentElement && input.parentElement.classList.contains('pw-wrap')) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pw-eye';
+    button.tabIndex = -1;
+    button.setAttribute('aria-label', 'Show password');
+    button.innerHTML = EYE_ON;
+    button.addEventListener('mousedown', (e) => e.preventDefault());
+    button.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.innerHTML = show ? EYE_OFF : EYE_ON;
+      button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+    wrap.appendChild(button);
+  });
+}
+new MutationObserver(() => addPasswordEyes()).observe(document.body, { childList: true, subtree: true });
 
 function navigate(role, page) {
   if (!state.user) return renderLogin();
@@ -1747,7 +1878,7 @@ function orgAttendees() {
     const label = checkedIn ? 'Checked in' : (archived ? 'Absent' : 'Pending');
     const slider = `
       <label class="switch">
-        <input type="checkbox" ${checkedIn ? 'checked' : ''} ${archived ? 'disabled' : ''}
+        <input type="checkbox" ${checkedIn ? 'checked' : ''} ${archived || checkedIn ? 'disabled' : ''}
                onchange="toggleCheckIn('${registration.id}')">
         <span></span>
       </label>${label}`;
@@ -1773,7 +1904,8 @@ function selectAttendeeEvent(select) {
 function toggleCheckIn(registrationId) {
   const registration = registrations.find((item) => item.id === registrationId);
   if (!registration) return;
-  registration.status = registration.status === 'Pending' ? 'Checked in' : 'Pending';
+  if (registration.status === 'Checked in') { toast('Already checked in. This can’t be undone.'); render(); return; }
+  registration.status = 'Checked in';
   persist(backend.update('registrations', registration.id, { status: registration.status }));
   render();
 }
@@ -2197,6 +2329,8 @@ function securitySection() {
           <button type="button" class="btn" onclick="changePassword()">Update Password</button>
           <button type="button" class="btn secondary" onclick="toggleOpen('change-password')">Cancel</button>
         </div>
+        <p class="mt-sm text-small">Forgot your current password?
+          <a class="link" onclick="sendMyResetLink()">Email me a reset link</a></p>
       </div></div></div>
     </div>`;
 
